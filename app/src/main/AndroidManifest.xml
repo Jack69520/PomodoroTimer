@@ -36,7 +36,10 @@
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission
         android:name="android.permission.QUERY_ALL_PACKAGES"
-        tools:targetApi="30" />
+        tools:targetApi="30"
+        tools:ignore="QueryAllPackagesPermission" />
+    <!-- 国产 ROM（荣耀/华为/小米等）读取已安装应用列表；AOSP 无此权限定义 -->
+    <uses-permission android:name="com.android.permission.GET_INSTALLED_APPS" />
 
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
 

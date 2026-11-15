@@ -14,6 +14,7 @@ import com.skyinit.pomodorotimer.domain.blocking.BlockingPolicyRulesLoader;
 import com.skyinit.pomodorotimer.util.AppBlockingServiceUtils;
 import com.skyinit.pomodorotimer.util.AppCategoryClassifier;
 import com.skyinit.pomodorotimer.util.AppCategoryRulesLoader;
+import com.skyinit.pomodorotimer.util.AppLog;
 import com.skyinit.pomodorotimer.util.AppScanner;
 
 import java.util.ArrayList;
@@ -32,16 +33,27 @@ public final class BlockedAppRepository {
         public final int updatedCategoryCount;
         public final int removedCount;
         public final boolean busy;
+        /** 系统返回的已安装列表疑似被权限/OEM 截断，未执行卸载清理。 */
+        public final boolean incomplete;
 
         public ScanResult(int newCount, int updatedCategoryCount, int removedCount) {
-            this(newCount, updatedCategoryCount, removedCount, false);
+            this(newCount, updatedCategoryCount, removedCount, false, false);
         }
 
         public ScanResult(int newCount, int updatedCategoryCount, int removedCount, boolean busy) {
+            this(newCount, updatedCategoryCount, removedCount, busy, false);
+        }
+
+        public ScanResult(int newCount,
+                          int updatedCategoryCount,
+                          int removedCount,
+                          boolean busy,
+                          boolean incomplete) {
             this.newCount = newCount;
             this.updatedCategoryCount = updatedCategoryCount;
             this.removedCount = removedCount;
             this.busy = busy;
+            this.incomplete = incomplete;
         }
     }
 
@@ -147,19 +159,29 @@ public final class BlockedAppRepository {
 
     public ScanResult scanAndSync(String userId) {
         if (!scanInFlight.compareAndSet(false, true)) {
-            return new ScanResult(0, 0, 0, true);
+            return new ScanResult(0, 0, 0, true, false);
         }
         try {
-            int removedCount = cleanUninstalledApps(userId);
-
             AppIdentityRulesLoader.reload(appContext);
             AppCategoryRulesLoader.reload(appContext);
             BlockingPolicyRulesLoader.reload(appContext);
             BlockingPolicyEngine policy = BlockingPolicyRulesLoader.getInstance().createEngine();
 
+            // 只枚举一次：避免「清理」与「入库」各扫一遍时权限状态不一致
             AppScanner scanner = new AppScanner(appContext, policy);
-            List<BlockedApp> scannedApps = scanner.scanInstalledApps();
+            AppScanner.InstallScanResult installScan = scanner.scanInstalledAppsDetailed();
+            List<BlockedApp> scannedApps = installScan.apps;
             policy.applyWhitelistConfig(scannedApps);
+
+            int removedCount = 0;
+            if (installScan.complete) {
+                removedCount = cleanUninstalledApps(userId, scanner, scannedApps);
+            } else {
+                AppLog.w("BlockedAppRepo",
+                        "Skip uninstall cleanup: incomplete package list (raw="
+                                + installScan.rawInstalledCount
+                                + ", managed=" + scannedApps.size() + ")");
+            }
 
             List<BlockedApp> newApps = new ArrayList<>();
             int updatedCount = 0;
@@ -205,7 +227,12 @@ public final class BlockedAppRepository {
                 blockedAppDao.insertAll(newApps);
             }
 
-            return new ScanResult(newApps.size(), updatedCount, removedCount);
+            return new ScanResult(
+                    newApps.size(),
+                    updatedCount,
+                    removedCount,
+                    false,
+                    !installScan.complete);
         } finally {
             scanInFlight.set(false);
         }
@@ -220,9 +247,12 @@ public final class BlockedAppRepository {
         return BlockingPolicyRulesLoader.getInstance().createEngine();
     }
 
-    private int cleanUninstalledApps(String userId) {
-        AppScanner scanner = new AppScanner(appContext, getPolicyEngine());
-        List<BlockedApp> installedApps = scanner.scanInstalledApps();
+    /**
+     * 仅在完整扫描结果上清理；对「列表中缺失」的包再按包名二次确认，防止 OEM 截断列表误删用户配置。
+     */
+    private int cleanUninstalledApps(String userId,
+                                     AppScanner scanner,
+                                     List<BlockedApp> installedApps) {
         Set<String> installedPackageNames = new HashSet<>();
         for (BlockedApp app : installedApps) {
             installedPackageNames.add(app.packageName);
@@ -230,11 +260,23 @@ public final class BlockedAppRepository {
 
         List<BlockedApp> allDbApps = blockedAppDao.getAllAppsSync(userId);
         int removed = 0;
+        int keptDespiteMissingFromScan = 0;
         for (BlockedApp dbApp : allDbApps) {
-            if (!installedPackageNames.contains(dbApp.packageName)) {
-                blockedAppDao.delete(dbApp);
-                removed++;
+            if (installedPackageNames.contains(dbApp.packageName)) {
+                continue;
             }
+            // 扫描列表未包含 ≠ 已卸载：荣耀等机会在权限异常时返回截断列表
+            if (scanner.isPackageStillInstalled(dbApp.packageName)) {
+                keptDespiteMissingFromScan++;
+                continue;
+            }
+            blockedAppDao.delete(dbApp);
+            removed++;
+        }
+        if (keptDespiteMissingFromScan > 0) {
+            AppLog.w("BlockedAppRepo",
+                    "Kept " + keptDespiteMissingFromScan
+                            + " apps missing from scan but still installed");
         }
         return removed;
     }

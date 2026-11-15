@@ -513,6 +513,11 @@ public class MainActivity extends BaseActivity {
                     Toast.makeText(this, R.string.common_toast_notification_permission_denied, Toast.LENGTH_LONG).show();
                 }
             }
+            return;
+        }
+        if (requestCode == AppBlockingEnabler.REQUEST_QUERY_ALL_PACKAGES) {
+            AppBlockingEnabler.onRequestPermissionsResult(
+                    this, blockingEnablerHost, requestCode);
         }
     }
 

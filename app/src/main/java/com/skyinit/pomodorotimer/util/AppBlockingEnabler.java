@@ -2,11 +2,8 @@ package com.skyinit.pomodorotimer.util;
 
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.app.NotificationManager;
 import android.content.Context;
-import android.content.Intent;
-import android.os.Build;
-import android.provider.Settings;
+import android.util.Log;
 
 import com.skyinit.pomodorotimer.AppContainer;
 import com.skyinit.pomodorotimer.R;
@@ -52,7 +49,7 @@ public final class AppBlockingEnabler {
             return;
         }
         // 当前步骤已授权，继续引导下一项缺失权限（避免首项完成后误报失败）。
-        requestNextMissingPermission(activity);
+        requestNextMissingPermission(activity, host);
     }
 
     private static boolean wasRequestedPermissionGranted(Activity activity, int requestCode) {
@@ -63,19 +60,41 @@ public final class AppBlockingEnabler {
             return PermissionUtils.hasOverlayPermission(activity);
         }
         if (requestCode == REQUEST_QUERY_ALL_PACKAGES) {
-            return PermissionUtils.hasQueryAllPackagesPermission(activity);
+            return PermissionUtils.hasInstalledAppsVisibilityPermission(activity);
         }
         return false;
     }
 
+    /**
+     * 运行时权限回调（QUERY_ALL_PACKAGES / OEM GET_INSTALLED_APPS）。
+     * 设置页类权限走 {@link #onPermissionActivityResult}。
+     */
+    public static void onRequestPermissionsResult(Activity activity, Host host, int requestCode) {
+        if (requestCode != REQUEST_QUERY_ALL_PACKAGES) {
+            return;
+        }
+        onPermissionActivityResult(activity, host, requestCode);
+    }
+
     /** 按顺序请求缺失权限。 */
-    public static void requestNextMissingPermission(Activity activity) {
+    public static void requestNextMissingPermission(Activity activity, Host host) {
         if (!PermissionUtils.hasUsageStatsPermission(activity)) {
             PermissionUtils.requestUsageStatsPermission(activity, REQUEST_USAGE_STATS);
         } else if (!PermissionUtils.hasOverlayPermission(activity)) {
             PermissionUtils.requestOverlayPermission(activity, REQUEST_OVERLAY_PERMISSION);
-        } else if (!PermissionUtils.hasQueryAllPackagesPermission(activity)) {
-            PermissionUtils.requestQueryAllPackagesPermission(activity, REQUEST_QUERY_ALL_PACKAGES);
+        } else if (!PermissionUtils.hasInstalledAppsVisibilityPermission(activity)) {
+            // 国产 ROM：supports(GET_INSTALLED_APPS) 且未授予时会动态申请；
+            // 不支持的系统只依赖 QUERY_ALL_PACKAGES，不会误申请 OEM 权限。
+            boolean requested = PermissionUtils.requestInstalledAppsVisibilityPermission(
+                    activity, REQUEST_QUERY_ALL_PACKAGES);
+            if (!requested) {
+                // 缺权限但无法通过运行时弹窗申请（例如仅系统策略限制）
+                Log.w("AppBlockingEnabler",
+                        "Installed-apps visibility missing but no runtime permission to request");
+                if (host != null) {
+                    host.onBlockingEnableFailed();
+                }
+            }
         }
     }
 
@@ -84,7 +103,7 @@ public final class AppBlockingEnabler {
         new AlertDialog.Builder(activity)
                 .setTitle(R.string.common_dialog_permission_title)
                 .setMessage(activity.getString(R.string.blocking_dialog_permission_message, missing))
-                .setPositiveButton(R.string.confirm, (d, w) -> requestNextMissingPermission(activity))
+                .setPositiveButton(R.string.confirm, (d, w) -> requestNextMissingPermission(activity, host))
                 .setNegativeButton(R.string.cancel, (d, w) -> host.onBlockingEnableFailed())
                 .show();
     }

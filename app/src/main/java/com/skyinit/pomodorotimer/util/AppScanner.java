@@ -21,10 +21,29 @@ import java.util.List;
  */
 public class AppScanner {
     private static final String TAG = "AppScanner";
+    /** 系统框架包：完整应用列表几乎总会包含它；国产 ROM 过滤列表时常缺失。 */
+    private static final String ANDROID_FRAMEWORK_PACKAGE = "android";
+
     private final Context context;
     private final PackageManager packageManager;
     private final BlockingPolicyEngine policyEngine;
     private final AppProvenanceResolver provenanceResolver;
+
+    /**
+     * 一次 PackageManager 枚举的结果：含过滤后的业务列表与完整性判定。
+     * 不完整时禁止把「列表里没有」当成「已卸载」。
+     */
+    public static final class InstallScanResult {
+        public final List<BlockedApp> apps;
+        public final int rawInstalledCount;
+        public final boolean complete;
+
+        public InstallScanResult(List<BlockedApp> apps, int rawInstalledCount, boolean complete) {
+            this.apps = apps != null ? apps : new ArrayList<>();
+            this.rawInstalledCount = rawInstalledCount;
+            this.complete = complete;
+        }
+    }
 
     public AppScanner(Context context, BlockingPolicyEngine policyEngine) {
         this.context = context;
@@ -34,24 +53,79 @@ public class AppScanner {
     }
 
     public List<BlockedApp> scanInstalledApps() {
+        return scanInstalledAppsDetailed().apps;
+    }
+
+    public InstallScanResult scanInstalledAppsDetailed() {
         List<BlockedApp> apps = new ArrayList<>();
+        int rawCount = 0;
+        boolean complete = false;
 
         try {
             List<ApplicationInfo> installedApps =
                     packageManager.getInstalledApplications(PackageManager.GET_META_DATA);
+            rawCount = installedApps != null ? installedApps.size() : 0;
+            complete = isLikelyCompleteInstalledList(installedApps);
 
-            for (ApplicationInfo appInfo : installedApps) {
-                if (shouldIncludeApp(appInfo)) {
-                    apps.add(createBlockedAppFromAppInfo(appInfo));
+            if (installedApps != null) {
+                for (ApplicationInfo appInfo : installedApps) {
+                    if (shouldIncludeApp(appInfo)) {
+                        apps.add(createBlockedAppFromAppInfo(appInfo));
+                    }
                 }
             }
 
-            AppLog.d(TAG, "Scanned " + apps.size() + " installed apps");
+            if (complete) {
+                AppLog.d(TAG, "Scanned " + apps.size() + " managed apps (raw=" + rawCount + ")");
+            } else {
+                AppLog.w(TAG, "Incomplete installed-apps list: managed=" + apps.size()
+                        + ", raw=" + rawCount
+                        + ", queryAll=" + PermissionUtils.hasQueryAllPackagesPermission(context)
+                        + ", supportsOemGetInstalledApps="
+                        + PermissionUtils.supportsGetInstalledAppsRuntimePermission(context)
+                        + ", oemGetInstalledAppsGranted="
+                        + PermissionUtils.hasGetInstalledAppsPermission(context));
+            }
         } catch (Exception e) {
             AppLog.e(TAG, "Error scanning installed apps", e);
+            complete = false;
         }
 
-        return apps;
+        return new InstallScanResult(apps, rawCount, complete);
+    }
+
+    /**
+     * 国产 ROM（荣耀/华为/小米等）在缺少应用列表权限时，常返回不含 {@code android} 的截断列表。
+     * AOSP 在已授权 QUERY_ALL_PACKAGES 时通常包含该包。
+     */
+    static boolean isLikelyCompleteInstalledList(List<ApplicationInfo> installedApps) {
+        if (installedApps == null || installedApps.isEmpty()) {
+            return false;
+        }
+        for (ApplicationInfo info : installedApps) {
+            if (info != null && ANDROID_FRAMEWORK_PACKAGE.equals(info.packageName)) {
+                return true;
+            }
+        }
+        // 无 android 包：列表极可能被 OEM/权限过滤，视为不完整
+        return false;
+    }
+
+    /** 按包名单独探测是否仍安装；用于清理前二次确认，避免误删。 */
+    public boolean isPackageStillInstalled(String packageName) {
+        if (packageName == null || packageName.isEmpty()) {
+            return false;
+        }
+        try {
+            packageManager.getApplicationInfo(packageName, 0);
+            return true;
+        } catch (PackageManager.NameNotFoundException e) {
+            return false;
+        } catch (Exception e) {
+            // 查询异常时偏向保留，避免误删用户配置
+            AppLog.w(TAG, "Package presence check failed, keep entry: " + packageName, e);
+            return true;
+        }
     }
 
     private boolean shouldIncludeApp(ApplicationInfo appInfo) {

@@ -224,6 +224,9 @@ public class AppBlockingViewModel extends ViewModel {
                     BlockedAppRepository.ScanResult result = repository.scanAndSync(userId);
                     if (result.busy) {
                         postEvent(new UiEvent("SCAN_BUSY", false));
+                    } else if (result.incomplete) {
+                        // 列表被 OEM/权限截断：不清理、提示重试，避免「清理已卸载」误删配置
+                        postEvent(new UiEvent("SCAN_INCOMPLETE", true));
                     } else if (result.newCount == 0
                             && result.updatedCategoryCount == 0
                             && result.removedCount == 0) {

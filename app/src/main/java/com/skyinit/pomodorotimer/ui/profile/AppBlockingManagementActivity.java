@@ -32,11 +32,15 @@ import com.skyinit.pomodorotimer.domain.blocking.BlockingPolicyConfig;
 import com.skyinit.pomodorotimer.domain.blocking.BlockingPolicyRulesLoader;
 import com.skyinit.pomodorotimer.ui.SubpageActivity;
 import com.skyinit.pomodorotimer.util.AppCategory;
+import com.skyinit.pomodorotimer.util.PermissionUtils;
 
 /**
  * 应用屏蔽管理页：仅绑定 UI 与转发用户意图，业务状态由 {@link AppBlockingViewModel} 持有。
  */
 public class AppBlockingManagementActivity extends SubpageActivity {
+
+    /** 扫描前补齐国产 GET_INSTALLED_APPS / 可运行时申请的 QUERY_ALL_PACKAGES。 */
+    private static final int REQUEST_INSTALLED_APPS_FOR_SCAN = 2101;
 
     private EditText searchEditText;
     private ImageButton clearSearchButton;
@@ -56,6 +60,8 @@ public class AppBlockingManagementActivity extends SubpageActivity {
     private BlockedAppAdapter adapter;
     private boolean syncingSearchFromState;
     private boolean syncingCategoryFromState;
+    /** 权限弹窗返回后继续执行手动扫描（而非仅 auto-scan）。 */
+    private boolean pendingManualScanAfterPermission;
 
     private final ActivityResultLauncher<Intent> editCategoryLauncher =
             registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
@@ -93,7 +99,8 @@ public class AppBlockingManagementActivity extends SubpageActivity {
         setupScanButtons();
         observeViewModel();
 
-        viewModel.dispatch(AppBlockingIntent.checkAutoScan());
+        ensureInstalledAppsPermissionThen(() ->
+                viewModel.dispatch(AppBlockingIntent.checkAutoScan()), false);
     }
 
     private void initViews() {
@@ -187,7 +194,8 @@ public class AppBlockingManagementActivity extends SubpageActivity {
     }
 
     private void setupScanButtons() {
-        View.OnClickListener scan = v -> viewModel.dispatch(AppBlockingIntent.scan());
+        View.OnClickListener scan = v -> ensureInstalledAppsPermissionThen(
+                () -> viewModel.dispatch(AppBlockingIntent.scan()), true);
         btnScanApps.setOnClickListener(scan);
         btnEmptyScan.setOnClickListener(scan);
         btnEmptyResetFilters.setOnClickListener(v -> {
@@ -197,6 +205,46 @@ public class AppBlockingManagementActivity extends SubpageActivity {
             clearSearchButton.setVisibility(View.GONE);
             viewModel.dispatch(AppBlockingIntent.resetFilters());
         });
+    }
+
+    /**
+     * 扫描前：若系统支持 GET_INSTALLED_APPS 且未授予，先动态申请；
+     * 不支持的系统跳过，直接依赖 QUERY_ALL_PACKAGES。
+     */
+    private void ensureInstalledAppsPermissionThen(Runnable continueAction, boolean manualScan) {
+        if (!PermissionUtils.needsInstalledAppsVisibilityPermissionRequest(this)) {
+            continueAction.run();
+            return;
+        }
+        pendingManualScanAfterPermission = manualScan;
+        boolean requested = PermissionUtils.requestInstalledAppsVisibilityPermission(
+                this, REQUEST_INSTALLED_APPS_FOR_SCAN);
+        if (!requested) {
+            pendingManualScanAfterPermission = false;
+            continueAction.run();
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode,
+                                           @NonNull String[] permissions,
+                                           @NonNull int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode != REQUEST_INSTALLED_APPS_FOR_SCAN) {
+            return;
+        }
+        boolean manual = pendingManualScanAfterPermission;
+        pendingManualScanAfterPermission = false;
+
+        if (!PermissionUtils.hasInstalledAppsVisibilityPermission(this)) {
+            Toast.makeText(this, R.string.blocking_toast_scan_incomplete, Toast.LENGTH_LONG).show();
+            // 仍继续扫描：仓库侧有不完整列表保护，不会误删配置
+        }
+        if (manual) {
+            viewModel.dispatch(AppBlockingIntent.scan());
+        } else {
+            viewModel.dispatch(AppBlockingIntent.checkAutoScan());
+        }
     }
 
     private void observeViewModel() {
@@ -296,6 +344,9 @@ public class AppBlockingManagementActivity extends SubpageActivity {
                 break;
             case "SCAN_FAILED":
                 message = getString(R.string.blocking_toast_scan_failed);
+                break;
+            case "SCAN_INCOMPLETE":
+                message = getString(R.string.blocking_toast_scan_incomplete);
                 break;
             case "SCAN_COMPLETE":
                 message = getString(R.string.blocking_toast_scan_complete);

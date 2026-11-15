@@ -16,6 +16,7 @@ import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
 import androidx.core.content.ContextCompat;
@@ -331,6 +332,17 @@ public class SettingsActivity extends SubpageActivity {
                     () -> AppBlockingEnabler.onPermissionActivityResult(
                             SettingsActivity.this, blockingEnablerHost, requestCode),
                     1000L);
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode,
+                                           @NonNull String[] permissions,
+                                           @NonNull int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == AppBlockingEnabler.REQUEST_QUERY_ALL_PACKAGES) {
+            AppBlockingEnabler.onRequestPermissionsResult(
+                    this, blockingEnablerHost, requestCode);
         }
     }
 

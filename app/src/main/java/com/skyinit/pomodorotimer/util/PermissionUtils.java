@@ -3,16 +3,26 @@ package com.skyinit.pomodorotimer.util;
 import com.skyinit.pomodorotimer.R;
 import android.app.Activity;
 import android.app.AppOpsManager;
-import android.app.usage.UsageStatsManager;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.pm.PermissionInfo;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.Settings;
 import android.util.Log;
 
+import java.util.ArrayList;
+
 public class PermissionUtils {
     private static final String TAG = "PermissionUtils";
+
+    /**
+     * 国内 ROM（荣耀/华为/小米/OPPO/vivo 等）按 TTAF 要求增加的「读取应用列表」运行时权限。
+     * 原生 Android / 多数海外 ROM 上通常不存在该权限定义，无需申请。
+     */
+    public static final String PERMISSION_GET_INSTALLED_APPS =
+            "com.android.permission.GET_INSTALLED_APPS";
     
     /**
      * 检查是否有应用使用统计权限
@@ -63,23 +73,119 @@ public class PermissionUtils {
     }
     
     /**
-     * 检查是否有查询所有应用权限
+     * 检查是否有查询所有应用权限（Android 官方 QUERY_ALL_PACKAGES）。
      */
     public static boolean hasQueryAllPackagesPermission(Context context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             return context.checkSelfPermission(android.Manifest.permission.QUERY_ALL_PACKAGES) 
-                == android.content.pm.PackageManager.PERMISSION_GRANTED;
+                == PackageManager.PERMISSION_GRANTED;
         }
         return true;
     }
+
+    /**
+     * 当前系统是否支持国产「读取应用列表」运行时权限（系统已注册该权限名）。
+     * 原生 Android / 不需要该权限的海外 ROM：{@link PackageManager#getPermissionInfo} 找不到 → false。
+     */
+    public static boolean supportsGetInstalledAppsRuntimePermission(Context context) {
+        return getPermissionInfoOrNull(context, PERMISSION_GET_INSTALLED_APPS) != null;
+    }
+
+    /**
+     * 是否已具备 OEM 应用列表权限。
+     * 系统不支持该权限时视为已满足，直接依赖 {@link #hasQueryAllPackagesPermission}。
+     */
+    public static boolean hasGetInstalledAppsPermission(Context context) {
+        if (!supportsGetInstalledAppsRuntimePermission(context)) {
+            return true;
+        }
+        return context.checkSelfPermission(PERMISSION_GET_INSTALLED_APPS)
+                == PackageManager.PERMISSION_GRANTED;
+    }
+
+    /**
+     * 系统支持 GET_INSTALLED_APPS 且尚未授予 → 需要动态申请。
+     * 不支持的系统返回 false，无需申请。
+     */
+    public static boolean needsGetInstalledAppsPermissionRequest(Context context) {
+        return supportsGetInstalledAppsRuntimePermission(context)
+                && context.checkSelfPermission(PERMISSION_GET_INSTALLED_APPS)
+                != PackageManager.PERMISSION_GRANTED;
+    }
+
+    /** 官方 QUERY_ALL_PACKAGES +（若系统支持）OEM GET_INSTALLED_APPS 均已满足。 */
+    public static boolean hasInstalledAppsVisibilityPermission(Context context) {
+        return hasQueryAllPackagesPermission(context) && hasGetInstalledAppsPermission(context);
+    }
+
+    /** 是否存在可通过 {@link Activity#requestPermissions} 补齐的应用列表可见性权限。 */
+    public static boolean needsInstalledAppsVisibilityPermissionRequest(Context context) {
+        return needsGetInstalledAppsPermissionRequest(context)
+                || needsQueryAllPackagesRuntimeRequest(context);
+    }
     
     /**
-     * 请求查询所有应用权限
+     * 请求应用列表可见性权限。
+     * <ol>
+     *   <li>判断系统是否支持 {@code GET_INSTALLED_APPS}；支持且未授予 → 加入申请</li>
+     *   <li>不支持（原生 Android 等）→ 不申请该权限，仅依赖 {@code QUERY_ALL_PACKAGES}</li>
+     *   <li>{@code QUERY_ALL_PACKAGES} 仅在本机将其实现为 dangerous 且未授予时才动态申请</li>
+     * </ol>
+     * @return true 表示已发起 {@code requestPermissions}；false 表示无需或无法通过运行时弹窗申请
      */
-    public static void requestQueryAllPackagesPermission(Activity activity, int requestCode) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            activity.requestPermissions(new String[]{android.Manifest.permission.QUERY_ALL_PACKAGES}, requestCode);
+    public static boolean requestInstalledAppsVisibilityPermission(Activity activity, int requestCode) {
+        ArrayList<String> permissions = new ArrayList<>(2);
+
+        // 规则：支持且未授予 → 必须动态申请；不支持则跳过
+        if (needsGetInstalledAppsPermissionRequest(activity)) {
+            permissions.add(PERMISSION_GET_INSTALLED_APPS);
         }
+
+        // 官方权限：仅当本机将其作为可运行时申请的 dangerous 权限且未授予时才申请
+        if (needsQueryAllPackagesRuntimeRequest(activity)) {
+            permissions.add(android.Manifest.permission.QUERY_ALL_PACKAGES);
+        }
+
+        if (permissions.isEmpty()) {
+            return false;
+        }
+        Log.i(TAG, "Requesting installed-apps visibility permissions: " + permissions);
+        activity.requestPermissions(permissions.toArray(new String[0]), requestCode);
+        return true;
+    }
+
+    private static boolean needsQueryAllPackagesRuntimeRequest(Context context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            return false;
+        }
+        if (hasQueryAllPackagesPermission(context)) {
+            return false;
+        }
+        PermissionInfo info = getPermissionInfoOrNull(
+                context, android.Manifest.permission.QUERY_ALL_PACKAGES);
+        // 未注册或非 dangerous：不能靠 requestPermissions 拿到
+        return info != null && isDangerousPermission(info);
+    }
+
+    private static PermissionInfo getPermissionInfoOrNull(Context context, String permission) {
+        try {
+            return context.getPackageManager().getPermissionInfo(permission, 0);
+        } catch (PackageManager.NameNotFoundException e) {
+            return null;
+        } catch (Exception e) {
+            Log.w(TAG, "Failed to probe permission: " + permission, e);
+            return null;
+        }
+    }
+
+    private static boolean isDangerousPermission(PermissionInfo info) {
+        int level;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            level = info.getProtection();
+        } else {
+            level = info.protectionLevel & PermissionInfo.PROTECTION_MASK_BASE;
+        }
+        return level == PermissionInfo.PROTECTION_DANGEROUS;
     }
     
     /**
@@ -88,7 +194,7 @@ public class PermissionUtils {
     public static boolean hasAllAppBlockingPermissions(Context context) {
         return hasUsageStatsPermission(context) && 
                hasOverlayPermission(context) && 
-               hasQueryAllPackagesPermission(context);
+               hasInstalledAppsVisibilityPermission(context);
     }
     
     /**
@@ -105,7 +211,7 @@ public class PermissionUtils {
             description.append(context.getString(R.string.blocking_permission_overlay));
         }
         
-        if (!hasQueryAllPackagesPermission(context)) {
+        if (!hasInstalledAppsVisibilityPermission(context)) {
             description.append(context.getString(R.string.blocking_permission_query_apps));
         }
         

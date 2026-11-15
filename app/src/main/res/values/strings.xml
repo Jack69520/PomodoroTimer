@@ -653,7 +653,7 @@
     <string name="faq_blocking_q_default_whitelist">哪些应用默认不可屏蔽？</string>
     <string name="faq_blocking_a_default_whitelist">系统关键服务（SystemUI、设置、权限控制器、电话底层服务等）为强制白名单，无法屏蔽。\n时钟、拨号、联系人、相机、信息、相册及品牌健康/Wellbeing 类应用等默认为白名单但可手动调整；\n未在白名单内的应用默认按屏蔽规则处理，浏览器通常也在可屏蔽范围内，需要时可手动加入白名单。</string>
     <string name="faq_blocking_q_troubleshoot">权限被回收或屏蔽不生效怎么办？</string>
-    <string name="faq_blocking_a_troubleshoot">若系统回收权限，应用会自动关闭屏蔽开关并在页面提示重新授权。\n屏蔽无效时请：\n1) 确认「我的 > 应用屏蔽」开关已开启，且描述不是「已停止」；若弹出「是否重新开启」请确认；\n2) 确认使用情况访问、悬浮窗、查询所有应用三项权限均已授予；\n3) 点击「扫描应用」更新列表；\n4) 若仅依赖番茄自动屏蔽，确认当前处于学习计时进行中（暂停/休息不屏蔽）。</string>
+    <string name="faq_blocking_a_troubleshoot">若系统回收权限，应用会自动关闭屏蔽开关并在页面提示重新授权。\n屏蔽无效时请：\n1) 确认「我的 > 应用屏蔽」开关已开启，且描述不是「已停止」；若弹出「是否重新开启」请确认；\n2) 确认使用情况访问、悬浮窗、查询所有应用/读取应用列表权限均已授予（荣耀等国产系统可能需在应用权限中单独打开「读取应用列表」）；\n3) 点击「扫描应用」更新列表；若提示列表不完整，请先补齐应用列表权限再扫；\n4) 若仅依赖番茄自动屏蔽，确认当前处于学习计时进行中（暂停/休息不屏蔽）。</string>
     <string name="faq_section_account">账户 · 界面 · 通知</string>
     <string name="faq_account_q_local_vs_registered">未登录与注册账户有什么区别？</string>
     <string name="faq_account_a_local_vs_registered">未登录（游客）可浏览界面并调节默认计时展示时长，但无法开始计时、管理待办、查看真实统计/日历或开启应用屏蔽。注册账户拥有独立的待办、专注记录与屏蔽列表；番茄相关偏好为设备级，换账户后仍然生效。</string>
@@ -886,6 +886,7 @@
     <string name="blocking_toast_scan_updated_categories">，更新 %1$d 个分类</string>
     <string name="blocking_toast_scan_removed_apps">，清理 %1$d 个已卸载应用</string>
     <string name="blocking_toast_scan_failed">扫描失败，请重试</string>
+    <string name="blocking_toast_scan_incomplete">应用列表读取不完整，已保留原有设置。请确认已授予「读取应用列表/查询所有应用」权限后重试</string>
     <string name="blocking_label_total_apps">总应用数：%1$d</string>
     <string name="blocking_label_whitelist_only">白名单：%1$d</string>
     <string name="blocking_label_blocked_summary">已屏蔽：%1$d | 白名单：%2$d</string>
@@ -906,7 +907,7 @@
     <string name="blocking_app_type_normal">普通应用</string>
     <string name="blocking_permission_usage_stats">• 应用使用统计权限：用于监控当前运行的应用\n</string>
     <string name="blocking_permission_overlay">• 悬浮窗权限：用于显示屏蔽提示\n</string>
-    <string name="blocking_permission_query_apps">• 查询所有应用权限：用于获取应用列表\n</string>
+    <string name="blocking_permission_query_apps">• 查询所有应用/读取应用列表权限：用于获取已安装应用（部分国产系统需单独授权）\n</string>
     <string name="blocking_hint_search_apps">搜索应用...</string>
     <string name="blocking_btn_search">搜索</string>
     <string name="blocking_filter_category">分类筛选：</string>
@@ -1045,7 +1046,7 @@
 
     <!-- About -->
     <string name="about_link_separator"> · </string>
-    <string name="about_copyright_en">Copyright ©开发者. All Rights Reserved.</string>
+    <string name="about_copyright_en">Copyright © 开发者. All Rights Reserved.</string>
     <string name="about_copyright_zh">版权所有 侵权必究</string>
 
     <!-- Layout placeholders (design-time defaults, replaced at runtime) -->
