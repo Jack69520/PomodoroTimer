@@ -58,6 +58,7 @@ public class ProfileFragment extends Fragment {
     private View dividerBeforeDevLab;
     private View btnFaq;
     private View btnAbout;
+    private View btnMedals;
 
     private boolean suppressSwitchCallback;
     @Nullable
@@ -127,6 +128,7 @@ public class ProfileFragment extends Fragment {
         dividerBeforeDevLab = view.findViewById(R.id.divider_before_dev_lab);
         btnFaq = view.findViewById(R.id.btn_faq);
         btnAbout = view.findViewById(R.id.btn_about);
+        btnMedals = view.findViewById(R.id.btn_medals);
     }
 
     private void setupClicks() {
@@ -144,6 +146,8 @@ public class ProfileFragment extends Fragment {
                 viewModel.dispatch(ProfileIntent.openFaq()));
         btnAbout.setOnClickListener(v ->
                 viewModel.dispatch(ProfileIntent.openAbout()));
+        btnMedals.setOnClickListener(v ->
+                viewModel.dispatch(ProfileIntent.openMedals()));
 
         btnAppBlockingSettings.setOnClickListener(v ->
                 viewModel.dispatch(ProfileIntent.openManageBlocking()));

@@ -137,4 +137,8 @@ public interface PomodoroSessionDao {
             + "AND countedInFocusDuration = 1 AND startTime >= :startTime AND startTime <= :endTime "
             + "GROUP BY CAST(strftime('%H', startTime/1000, 'unixepoch', 'localtime') AS INTEGER) ORDER BY hour")
     List<HourlyStats> getHourlyStatsInRangeSync(String userId, long startTime, long endTime);
+
+    @Query("SELECT * FROM pomodoro_sessions WHERE userId = :userId "
+            + "AND (completed = 1 OR countedInFocusDuration = 1) ORDER BY startTime ASC")
+    List<PomodoroSession> getMedalSessionsSync(String userId);
 }

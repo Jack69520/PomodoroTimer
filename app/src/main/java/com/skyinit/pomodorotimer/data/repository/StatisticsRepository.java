@@ -10,6 +10,9 @@ import com.skyinit.pomodorotimer.AppDatabase;
 import com.skyinit.pomodorotimer.data.dao.PomodoroSessionDao;
 import com.skyinit.pomodorotimer.data.dao.SessionAppBlockRecordDao;
 import com.skyinit.pomodorotimer.data.entity.PomodoroSession;
+import com.skyinit.pomodorotimer.domain.medal.MedalEvaluator;
+import com.skyinit.pomodorotimer.domain.medal.MedalReport;
+import com.skyinit.pomodorotimer.domain.medal.MedalSession;
 import com.skyinit.pomodorotimer.ui.statistics.CategoryStats;
 import com.skyinit.pomodorotimer.ui.statistics.DailyStats;
 import com.skyinit.pomodorotimer.ui.statistics.HourlyStats;
@@ -480,6 +483,43 @@ public class StatisticsRepository {
     }
 
     /**
+     * 读取当前档案全部会话并评估勋章进度。无活跃档案或读取失败时回调空报告（全部未解锁）。
+     * 回调投递到主线程。
+     */
+    public void loadMedalReport(@Nullable MedalReportCallback callback) {
+        if (callback == null) {
+            return;
+        }
+        if (!accountManager.hasActiveProfile()) {
+            mainHandler.post(() -> callback.onReportReceived(MedalReport.empty()));
+            return;
+        }
+        final String userId = accountManager.requireActiveUserId();
+        AppExecutors.getInstance().diskIo(() -> {
+            MedalReport report;
+            try {
+                List<PomodoroSession> rows = sessionDao.getMedalSessionsSync(userId);
+                List<MedalSession> inputs = new ArrayList<>();
+                if (rows != null) {
+                    for (PomodoroSession row : rows) {
+                        if (row == null) {
+                            continue;
+                        }
+                        inputs.add(new MedalSession(
+                                row.startTime, row.duration, row.completed, row.countedInFocusDuration));
+                    }
+                }
+                report = MedalEvaluator.evaluate(inputs);
+            } catch (Exception e) {
+                AppLog.e("StatisticsRepository", "Failed to load medal report", e);
+                report = MedalReport.empty();
+            }
+            final MedalReport finalReport = report;
+            mainHandler.post(() -> callback.onReportReceived(finalReport));
+        });
+    }
+
+    /**
      * 在单一 diskIo 任务中构建统计页完整快照，避免多路异步交错。
      * 回调保证投递到主线程；调用方应用 generation 丢弃过期结果。
      */
@@ -861,6 +901,10 @@ public class StatisticsRepository {
 
     public interface ProfileSummaryCallback {
         void onSummaryReceived(int totalCompletedCount, long totalFocusDurationMs);
+    }
+
+    public interface MedalReportCallback {
+        void onReportReceived(MedalReport report);
     }
 
     public interface DashboardCallback {

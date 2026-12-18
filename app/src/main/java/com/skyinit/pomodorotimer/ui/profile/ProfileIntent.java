@@ -16,6 +16,7 @@ public final class ProfileIntent {
         OPEN_FAQ,
         OPEN_ABOUT,
         OPEN_DEV_LAB,
+        OPEN_MEDALS,
         BLOCKING_EXTERNAL_RESULT
     }
 
@@ -67,6 +68,10 @@ public final class ProfileIntent {
 
     public static ProfileIntent openDevLab() {
         return new ProfileIntent(Type.OPEN_DEV_LAB, false, false);
+    }
+
+    public static ProfileIntent openMedals() {
+        return new ProfileIntent(Type.OPEN_MEDALS, false, false);
     }
 
     public static ProfileIntent blockingExternalResult(boolean success) {
