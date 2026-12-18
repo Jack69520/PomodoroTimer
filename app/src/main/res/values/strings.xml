@@ -1331,4 +1331,44 @@
         <item>@string/cancel</item>
     </string-array>
 
+    <!-- 勋章 -->
+    <string name="title_medals">我的勋章</string>
+    <string name="profile_menu_medals">我的勋章</string>
+    <string name="medals_summary_format">已获得 %1$d / %2$d 枚勋章</string>
+    <string name="medals_summary_subtitle">保持专注，解锁更多成就</string>
+    <string name="medals_unlocked">已获得</string>
+    <string name="medals_locked">未解锁</string>
+    <string name="medals_progress_format">%1$d / %2$d</string>
+    <string name="medals_progress_minutes_format">%1$d / %2$d 分钟</string>
+    <string name="medals_progress_days_format">%1$d / %2$d 天</string>
+
+    <string name="medal_first_pomodoro_name">初露锋芒</string>
+    <string name="medal_first_pomodoro_desc">完成第 1 个番茄</string>
+    <string name="medal_pomodoro_10_name">渐入佳境</string>
+    <string name="medal_pomodoro_10_desc">累计完成 10 个番茄</string>
+    <string name="medal_pomodoro_50_name">小有所成</string>
+    <string name="medal_pomodoro_50_desc">累计完成 50 个番茄</string>
+    <string name="medal_pomodoro_100_name">百炼成钢</string>
+    <string name="medal_pomodoro_100_desc">累计完成 100 个番茄</string>
+    <string name="medal_pomodoro_500_name">番茄宗师</string>
+    <string name="medal_pomodoro_500_desc">累计完成 500 个番茄</string>
+    <string name="medal_focus_1_hour_name">专注起步</string>
+    <string name="medal_focus_1_hour_desc">累计专注 1 小时</string>
+    <string name="medal_focus_10_hours_name">专注达人</string>
+    <string name="medal_focus_10_hours_desc">累计专注 10 小时</string>
+    <string name="medal_focus_100_hours_name">专注大师</string>
+    <string name="medal_focus_100_hours_desc">累计专注 100 小时</string>
+    <string name="medal_streak_3_name">三日连击</string>
+    <string name="medal_streak_3_desc">连续专注 3 天</string>
+    <string name="medal_streak_7_name">七日连胜</string>
+    <string name="medal_streak_7_desc">连续专注 7 天</string>
+    <string name="medal_streak_30_name">月度坚持</string>
+    <string name="medal_streak_30_desc">连续专注 30 天</string>
+    <string name="medal_daily_8_name">高效的一天</string>
+    <string name="medal_daily_8_desc">单日完成 8 个番茄</string>
+    <string name="medal_early_bird_name">早起鸟</string>
+    <string name="medal_early_bird_desc">在清晨 5:00–7:00 开始专注</string>
+    <string name="medal_night_owl_name">夜猫子</string>
+    <string name="medal_night_owl_desc">在深夜 23:00–5:00 开始专注</string>
+
 </resources>

@@ -135,6 +135,9 @@ public class ProfileViewModel extends ViewModel {
             case OPEN_ABOUT:
                 effects.setValue(ProfileEffect.startActivity(AboutActivity.class));
                 break;
+            case OPEN_MEDALS:
+                effects.setValue(ProfileEffect.startActivity(MedalActivity.class));
+                break;
             case OPEN_DEV_LAB:
                 effects.setValue(ProfileEffect.showDevLabConfirm());
                 break;
