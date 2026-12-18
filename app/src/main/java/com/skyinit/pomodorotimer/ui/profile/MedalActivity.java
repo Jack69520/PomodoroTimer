@@ -20,6 +20,7 @@ import com.skyinit.pomodorotimer.domain.medal.Medal;
 import com.skyinit.pomodorotimer.domain.medal.MedalProgress;
 import com.skyinit.pomodorotimer.domain.medal.MedalReport;
 import com.skyinit.pomodorotimer.ui.SubpageActivity;
+import com.skyinit.pomodorotimer.ui.common.MedalUi;
 
 /**
  * 「我的勋章」页：展示已解锁 / 未解锁勋章及进度。
@@ -102,7 +103,7 @@ public class MedalActivity extends SubpageActivity {
         Medal medal = progress.medal;
         badge.setBackgroundResource(progress.unlocked
                 ? R.drawable.bg_medal_badge : R.drawable.bg_medal_badge_locked);
-        icon.setText(iconFor(medal));
+        icon.setText(MedalUi.iconFor(medal));
         icon.setAlpha(progress.unlocked ? 1f : 0.35f);
         name.setText(nameRes(medal));
         desc.setText(descRes(medal));
@@ -143,33 +144,6 @@ public class MedalActivity extends SubpageActivity {
 
     private int dp(int value) {
         return Math.round(value * getResources().getDisplayMetrics().density);
-    }
-
-    private static String iconFor(Medal medal) {
-        switch (medal) {
-            case FIRST_POMODORO:
-            case POMODORO_10:
-            case POMODORO_50:
-            case POMODORO_100:
-            case POMODORO_500:
-                return "🍅";
-            case FOCUS_1_HOUR:
-            case FOCUS_10_HOURS:
-            case FOCUS_100_HOURS:
-                return "⏱️";
-            case STREAK_3:
-            case STREAK_7:
-            case STREAK_30:
-                return "🔥";
-            case DAILY_8:
-                return "⚡";
-            case EARLY_BIRD:
-                return "🌅";
-            case NIGHT_OWL:
-                return "🌙";
-            default:
-                return "🏅";
-        }
     }
 
     @StringRes
