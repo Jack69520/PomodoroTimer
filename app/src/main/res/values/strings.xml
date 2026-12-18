@@ -1337,6 +1337,7 @@
     <string name="medals_summary_format">已获得 %1$d / %2$d 枚勋章</string>
     <string name="medals_summary_subtitle">保持专注，解锁更多成就</string>
     <string name="medals_unlocked">已获得</string>
+    <string name="medals_view_all">查看全部 ›</string>
     <string name="medals_locked">未解锁</string>
     <string name="medals_progress_format">%1$d / %2$d</string>
     <string name="medals_progress_minutes_format">%1$d / %2$d 分钟</string>
