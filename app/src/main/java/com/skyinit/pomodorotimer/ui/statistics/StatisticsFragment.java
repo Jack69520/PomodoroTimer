@@ -1,10 +1,14 @@
 package com.skyinit.pomodorotimer.ui.statistics;
 
+import android.content.Intent;
 import android.content.res.Configuration;
 import android.os.Bundle;
+import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
@@ -34,6 +38,10 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.skyinit.pomodorotimer.App;
 import com.skyinit.pomodorotimer.R;
 import com.skyinit.pomodorotimer.data.entity.PomodoroSession;
+import com.skyinit.pomodorotimer.domain.medal.MedalProgress;
+import com.skyinit.pomodorotimer.domain.medal.MedalReport;
+import com.skyinit.pomodorotimer.ui.common.MedalUi;
+import com.skyinit.pomodorotimer.ui.profile.MedalActivity;
 import com.skyinit.pomodorotimer.ui.statistics.chart.MonthlyFocusAreaChartView;
 import com.skyinit.pomodorotimer.ui.statistics.chart.StatisticsChartTheme;
 import com.skyinit.pomodorotimer.util.CategoryDefaults;
@@ -59,6 +67,9 @@ public class StatisticsFragment extends Fragment {
     private TextView heroCompare;
     private TextView heroMilestone;
     private TextView heroMotivation;
+    private View statsMedalsCard;
+    private TextView statsMedalsSummary;
+    private LinearLayout statsMedalsGrid;
     private TextView insightPeakHour;
     private TextView insightTopCategory;
     private TextView insightEmpty;
@@ -155,6 +166,11 @@ public class StatisticsFragment extends Fragment {
         heroCompare = view.findViewById(R.id.hero_compare);
         heroMilestone = view.findViewById(R.id.hero_milestone);
         heroMotivation = view.findViewById(R.id.hero_motivation);
+        statsMedalsCard = view.findViewById(R.id.stats_medals_card);
+        statsMedalsSummary = view.findViewById(R.id.stats_medals_summary);
+        statsMedalsGrid = view.findViewById(R.id.stats_medals_grid);
+        statsMedalsCard.setOnClickListener(v ->
+                startActivity(new Intent(requireContext(), MedalActivity.class)));
         insightPeakHour = view.findViewById(R.id.insight_peak_hour);
         insightTopCategory = view.findViewById(R.id.insight_top_category);
         insightEmpty = view.findViewById(R.id.insight_empty);
@@ -253,6 +269,7 @@ public class StatisticsFragment extends Fragment {
         });
 
         viewModel.getDashboard().observe(getViewLifecycleOwner(), this::bindDashboard);
+        viewModel.getMedalReport().observe(getViewLifecycleOwner(), this::bindMedals);
 
         viewModel.getCategoryDrillDown().observe(getViewLifecycleOwner(), event -> {
             if (event == null || !isAdded() || categoryDrillDownDialogShowing) {
@@ -292,6 +309,57 @@ public class StatisticsFragment extends Fragment {
         heroMilestone.setText(StatisticsCopywriter.milestone(
                 requireContext(), dashboard.totalCompletedCount));
         heroMotivation.setText(StatisticsCopywriter.motivation(requireContext(), dashboard));
+    }
+
+    private void bindMedals(@Nullable MedalReport report) {
+        if (report == null || !isAdded() || guestMode || statsMedalsGrid == null) {
+            return;
+        }
+        statsMedalsSummary.setText(getString(R.string.medals_summary_format,
+                report.unlockedCount(), report.totalCount()));
+        statsMedalsGrid.removeAllViews();
+
+        final int columns = 7;
+        final int badgeSize = dp(32);
+        LinearLayout row = null;
+        int index = 0;
+        for (MedalProgress progress : report.medals) {
+            if (index % columns == 0) {
+                row = new LinearLayout(requireContext());
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                if (index > 0) {
+                    rowLp.topMargin = dp(8);
+                }
+                statsMedalsGrid.addView(row, rowLp);
+            }
+            TextView badge = new TextView(requireContext());
+            FrameLayout cell = new FrameLayout(requireContext());
+            FrameLayout.LayoutParams badgeLp = new FrameLayout.LayoutParams(badgeSize, badgeSize);
+            badgeLp.gravity = Gravity.CENTER;
+            badge.setLayoutParams(badgeLp);
+            badge.setGravity(Gravity.CENTER);
+            badge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+            badge.setText(MedalUi.iconFor(progress.medal));
+            badge.setBackgroundResource(progress.unlocked
+                    ? R.drawable.bg_medal_badge : R.drawable.bg_medal_badge_locked);
+            badge.setAlpha(progress.unlocked ? 1f : 0.4f);
+            cell.addView(badge);
+            row.addView(cell, new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            index++;
+        }
+        if (row != null && index % columns != 0) {
+            for (; index % columns != 0; index++) {
+                row.addView(new View(requireContext()),
+                        new LinearLayout.LayoutParams(0, 1, 1f));
+            }
+        }
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
     }
 
     private void bindInsights(@NonNull StatisticsDashboard dashboard) {

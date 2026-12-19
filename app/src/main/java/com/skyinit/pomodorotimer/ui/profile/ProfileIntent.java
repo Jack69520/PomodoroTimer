@@ -13,9 +13,11 @@ public final class ProfileIntent {
         OPEN_STATS,
         OPEN_MANAGE_BLOCKING,
         OPEN_SETTINGS,
+        OPEN_GUIDE,
         OPEN_FAQ,
         OPEN_ABOUT,
         OPEN_DEV_LAB,
+        OPEN_MEDALS,
         BLOCKING_EXTERNAL_RESULT
     }
 
@@ -57,6 +59,10 @@ public final class ProfileIntent {
         return new ProfileIntent(Type.OPEN_SETTINGS, false, false);
     }
 
+    public static ProfileIntent openGuide() {
+        return new ProfileIntent(Type.OPEN_GUIDE, false, false);
+    }
+
     public static ProfileIntent openFaq() {
         return new ProfileIntent(Type.OPEN_FAQ, false, false);
     }
@@ -67,6 +73,10 @@ public final class ProfileIntent {
 
     public static ProfileIntent openDevLab() {
         return new ProfileIntent(Type.OPEN_DEV_LAB, false, false);
+    }
+
+    public static ProfileIntent openMedals() {
+        return new ProfileIntent(Type.OPEN_MEDALS, false, false);
     }
 
     public static ProfileIntent blockingExternalResult(boolean success) {

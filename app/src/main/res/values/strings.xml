@@ -11,6 +11,7 @@
     <string name="title_session_detail">记录详情</string>
     <string name="title_dev_lab">开发实验室</string>
     <string name="title_faq">常见问题</string>
+    <string name="title_guide">新手指引</string>
     <string name="title_about">关于</string>
     <string name="title_privacy_policy">隐私政策</string>
     <string name="title_user_agreement">用户服务协议</string>
@@ -509,6 +510,16 @@
     <string name="settings_strict_pomodoro_hint">开启后仅完整番茄计入专注时长与完成数。关闭时，满 60 秒的提前结束会保存时长但不增加完成数。</string>
     <string name="settings_strict_pomodoro_confirm_title">开启严格番茄？</string>
     <string name="settings_strict_pomodoro_confirm_message">开启后仅影响之后的结算；历史记录与已计入的时长不会被重算或清除。</string>
+    <string name="settings_exit_stop">严格模式（退出即停）</string>
+    <string name="settings_exit_stop_hint">离开应用（回到桌面、切到其他应用或划掉任务）时立即停止本轮计时，并发送通知提醒。</string>
+    <string name="timer_exit_stop_title">计时已停止</string>
+    <string name="timer_exit_stop_text">已离开应用，本轮计时已停止。</string>
+    <string name="blocking_not_started_permission_title">应用屏蔽未启动</string>
+    <string name="blocking_not_started_permission_text">缺少使用情况访问权限，屏蔽未生效。请点击授权后重试。</string>
+    <string name="blocking_not_started_login_title">应用屏蔽未生效</string>
+    <string name="blocking_not_started_login_text">未登录账号，屏蔽未启动。</string>
+    <string name="timer_blocking_degraded_title">应用屏蔽未生效</string>
+    <string name="timer_blocking_degraded_text">计时屏蔽权限不完整（使用情况访问/悬浮窗/显示上层应用），其他应用仍可使用。</string>
     <string name="session_detail_counted_in_focus">计入专注时长</string>
     <string name="settings_dnd_during_focus">专注期间启用勿扰</string>
     <string name="settings_dnd_during_focus_hint">学习计时进行中自动开启系统勿扰；暂停或结束后恢复；休息不加勿扰（需授予勿扰访问权限）</string>
@@ -687,6 +698,38 @@
     <string name="onboarding_page2_body">用待办与待办集整理今日目标，计时可直接关联任务。</string>
     <string name="onboarding_page3_title">应用屏蔽</string>
     <string name="onboarding_page3_body">专注时段限制分心应用，帮助你守住心流。</string>
+
+    <!-- 新手指引 -->
+    <string name="guide_intro">六步上手：从创建任务到进阶功能，跟着做一遍就够了。</string>
+    <string name="guide_step1_title">创建你的任务</string>
+    <string name="guide_step1_body">在首页待办列表点「+」新建任务，待办集可拆分子任务。给任务设定番茄数后，计时可直接关联它，完成的记录会自动归属到该任务。</string>
+    <string name="guide_step2_title">开始第一次专注</string>
+    <string name="guide_step2_body">首页点「开始」进入计时页；也可点任务右侧的计时按钮为指定任务启动。默认学习 25 分钟、休息 5 分钟，学习时长可在「我的 &gt; 设置」或首页长按计时数字修改（1 分钟～3 小时）。</string>
+    <string name="guide_step3_title">理解暂停与结束</string>
+    <string name="guide_step3_body">学习阶段可暂停/继续，每轮暂停次数有限；单次暂停超过 5 分钟本轮判失败。从计时页返回时会询问是否结束，计时也会在通知栏持续显示进度。</string>
+    <string name="guide_step4_title">让休息自动流转</string>
+    <string name="guide_step4_body">学习结束后自动进入休息，休息中可点「结束休息」提前收尾。开启「每 N 个番茄钟后长休息」与「休息结束后自动开始」后，专注—休息全自动循环。</string>
+    <string name="guide_step5_title">查看统计与收集勋章</string>
+    <string name="guide_step5_body">「统计」页提供今日/本周/本月图表与分类饼图（点击可钻取），「日历」页按日期回看记录。坚持完成会解锁勋章，入口在统计页勋章卡片与「我的 &gt; 我的勋章」。</string>
+    <string name="guide_step6_title">按需打开进阶功能</string>
+    <string name="guide_step6_body">「我的 &gt; 番茄钟设置」可调整时长与暂停规则；开启「锁屏全屏显示计时」可在锁屏上查看倒计时；「应用屏蔽」在专注期间挡住分心应用。</string>
+    <string name="guide_footer">遇到疑问，可在「我的 &gt; 常见问题」中搜索更详细的答案。</string>
+
+    <!-- 新手指引 · 真实界面高亮引导 -->
+    <string name="coach_entry_button">在真实界面中跟着做</string>
+    <string name="coach_skip">跳过</string>
+    <string name="coach_next">下一步</string>
+    <string name="coach_finish">开始体验</string>
+    <string name="coach_step1_title">开始专注</string>
+    <string name="coach_step1_body">点击它开始或暂停本轮计时；学习阶段可暂停，休息阶段可提前结束。</string>
+    <string name="coach_step2_title">计时显示</string>
+    <string name="coach_step2_body">长按数字可快速修改学习时长（1 分钟～3 小时），与设置页互相同步。</string>
+    <string name="coach_step3_title">新建任务</string>
+    <string name="coach_step3_body">点右上角 + 新建待办；计时可关联任务，完成记录会自动归属。</string>
+    <string name="coach_step4_title">你的待办列表</string>
+    <string name="coach_step4_body">今天的目标都在这里，可勾选、左滑或点按管理。</string>
+    <string name="coach_step5_title">底部导航</string>
+    <string name="coach_step5_body">「统计」「日历」「我的」都在这里切换。引导到此结束，之后随时可在「我的 &gt; 新手指引」重看。</string>
     <string name="auth_gate_title">需要注册账户</string>
     <string name="auth_gate_message">计时、待办与应用屏蔽等功能需要注册或登录后使用。</string>
     <string name="auth_gate_register">去注册</string>
@@ -1330,5 +1373,46 @@
         <item>@string/account_dialog_take_photo</item>
         <item>@string/cancel</item>
     </string-array>
+
+    <!-- 勋章 -->
+    <string name="title_medals">我的勋章</string>
+    <string name="profile_menu_medals">我的勋章</string>
+    <string name="medals_summary_format">已获得 %1$d / %2$d 枚勋章</string>
+    <string name="medals_summary_subtitle">保持专注，解锁更多成就</string>
+    <string name="medals_unlocked">已获得</string>
+    <string name="medals_view_all">查看全部 ›</string>
+    <string name="medals_locked">未解锁</string>
+    <string name="medals_progress_format">%1$d / %2$d</string>
+    <string name="medals_progress_minutes_format">%1$d / %2$d 分钟</string>
+    <string name="medals_progress_days_format">%1$d / %2$d 天</string>
+
+    <string name="medal_first_pomodoro_name">初露锋芒</string>
+    <string name="medal_first_pomodoro_desc">完成第 1 个番茄</string>
+    <string name="medal_pomodoro_10_name">渐入佳境</string>
+    <string name="medal_pomodoro_10_desc">累计完成 10 个番茄</string>
+    <string name="medal_pomodoro_50_name">小有所成</string>
+    <string name="medal_pomodoro_50_desc">累计完成 50 个番茄</string>
+    <string name="medal_pomodoro_100_name">百炼成钢</string>
+    <string name="medal_pomodoro_100_desc">累计完成 100 个番茄</string>
+    <string name="medal_pomodoro_500_name">番茄宗师</string>
+    <string name="medal_pomodoro_500_desc">累计完成 500 个番茄</string>
+    <string name="medal_focus_1_hour_name">专注起步</string>
+    <string name="medal_focus_1_hour_desc">累计专注 1 小时</string>
+    <string name="medal_focus_10_hours_name">专注达人</string>
+    <string name="medal_focus_10_hours_desc">累计专注 10 小时</string>
+    <string name="medal_focus_100_hours_name">专注大师</string>
+    <string name="medal_focus_100_hours_desc">累计专注 100 小时</string>
+    <string name="medal_streak_3_name">三日连击</string>
+    <string name="medal_streak_3_desc">连续专注 3 天</string>
+    <string name="medal_streak_7_name">七日连胜</string>
+    <string name="medal_streak_7_desc">连续专注 7 天</string>
+    <string name="medal_streak_30_name">月度坚持</string>
+    <string name="medal_streak_30_desc">连续专注 30 天</string>
+    <string name="medal_daily_8_name">高效的一天</string>
+    <string name="medal_daily_8_desc">单日完成 8 个番茄</string>
+    <string name="medal_early_bird_name">早起鸟</string>
+    <string name="medal_early_bird_desc">在清晨 5:00–7:00 开始专注</string>
+    <string name="medal_night_owl_name">夜猫子</string>
+    <string name="medal_night_owl_desc">在深夜 23:00–5:00 开始专注</string>
 
 </resources>

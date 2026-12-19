@@ -10,6 +10,7 @@ import androidx.lifecycle.ViewModel;
 import com.skyinit.pomodorotimer.data.entity.PomodoroSession;
 import com.skyinit.pomodorotimer.data.repository.StatisticsRepository;
 import com.skyinit.pomodorotimer.data.repository.UserSessionRepository;
+import com.skyinit.pomodorotimer.domain.medal.MedalReport;
 
 import java.util.Collections;
 import java.util.List;
@@ -25,9 +26,11 @@ public class StatisticsViewModel extends ViewModel {
 
     private final MutableLiveData<StatisticsDashboard> dashboard = new MutableLiveData<>();
     private final MutableLiveData<Boolean> loading = new MutableLiveData<>(false);
+    private final MutableLiveData<MedalReport> medalReport = new MutableLiveData<>();
     private final MutableLiveData<CategoryDrillDownEvent> categoryDrillDown = new MutableLiveData<>();
 
     private final AtomicInteger refreshGeneration = new AtomicInteger(0);
+    private final AtomicInteger medalGeneration = new AtomicInteger(0);
     private final AtomicInteger drillDownGeneration = new AtomicInteger(0);
 
     private final Observer<Integer> sessionVersionObserver = unused -> refresh();
@@ -55,6 +58,11 @@ public class StatisticsViewModel extends ViewModel {
         return categoryDrillDown;
     }
 
+    @NonNull
+    public LiveData<MedalReport> getMedalReport() {
+        return medalReport;
+    }
+
     public void refresh() {
         if (!sessionRepository.hasActiveProfile()) {
             return;
@@ -70,6 +78,14 @@ public class StatisticsViewModel extends ViewModel {
             }
             dashboard.setValue(result);
             loading.setValue(false);
+        });
+
+        final int medalGen = medalGeneration.incrementAndGet();
+        statisticsRepository.loadMedalReport(result -> {
+            if (medalGen != medalGeneration.get()) {
+                return;
+            }
+            medalReport.setValue(result);
         });
     }
 
@@ -96,6 +112,7 @@ public class StatisticsViewModel extends ViewModel {
     @Override
     protected void onCleared() {
         refreshGeneration.incrementAndGet();
+        medalGeneration.incrementAndGet();
         drillDownGeneration.incrementAndGet();
         sessionRepository.getSessionVersion().removeObserver(sessionVersionObserver);
         super.onCleared();

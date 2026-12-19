@@ -26,6 +26,7 @@ import com.skyinit.pomodorotimer.ui.home.todoedit.TaskEditViewModel;
 import com.skyinit.pomodorotimer.ui.onboarding.FirstRegisterViewModel;
 import com.skyinit.pomodorotimer.ui.profile.AppBlockingViewModel;
 import com.skyinit.pomodorotimer.ui.profile.AppCategoryEditViewModel;
+import com.skyinit.pomodorotimer.ui.profile.MedalViewModel;
 import com.skyinit.pomodorotimer.ui.profile.ProfileViewModel;
 import com.skyinit.pomodorotimer.ui.profile.devlab.DevLabViewModel;
 import com.skyinit.pomodorotimer.ui.settings.PomodoroSettingsViewModel;
@@ -95,6 +96,12 @@ public class ViewModelFactory implements ViewModelProvider.Factory {
                     container.getUserSessionRepository(),
                     container.getUserAppBlockingRepository(),
                     container.getStatisticsRepository()
+            );
+        }
+        if (modelClass.isAssignableFrom(MedalViewModel.class)) {
+            return (T) new MedalViewModel(
+                    container.getStatisticsRepository(),
+                    container.getUserSessionRepository()
             );
         }
         if (modelClass.isAssignableFrom(DevLabViewModel.class)) {

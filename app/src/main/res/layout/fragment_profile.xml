@@ -254,6 +254,32 @@
             android:paddingVertical="2dp">
 
             <LinearLayout
+                android:id="@+id/btn_medals"
+                style="@style/ProfileMenuRow">
+
+                <FrameLayout style="@style/ProfileMenuRowIconWell">
+
+                    <ImageView
+                        style="@style/ProfileMenuRowIcon"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_medal_white"
+                        app:tint="@color/text_primary" />
+                </FrameLayout>
+
+                <TextView
+                    style="@style/ProfileMenuRowText"
+                    android:text="@string/profile_menu_medals" />
+
+                <ImageView
+                    style="@style/ProfileMenuRowArrow"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_arrow_right"
+                    app:tint="@color/text_secondary" />
+            </LinearLayout>
+
+            <View style="@style/ProfileMenuDivider" />
+
+            <LinearLayout
                 android:id="@+id/btn_settings"
                 style="@style/ProfileMenuRow">
 
@@ -299,6 +325,32 @@
                 <TextView
                     style="@style/ProfileMenuRowText"
                     android:text="@string/title_dev_lab" />
+
+                <ImageView
+                    style="@style/ProfileMenuRowArrow"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_arrow_right"
+                    app:tint="@color/text_secondary" />
+            </LinearLayout>
+
+            <View style="@style/ProfileMenuDivider" />
+
+            <LinearLayout
+                android:id="@+id/btn_guide"
+                style="@style/ProfileMenuRow">
+
+                <FrameLayout style="@style/ProfileMenuRowIconWell">
+
+                    <ImageView
+                        style="@style/ProfileMenuRowIcon"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_guide_white"
+                        app:tint="@color/text_primary" />
+                </FrameLayout>
+
+                <TextView
+                    style="@style/ProfileMenuRowText"
+                    android:text="@string/title_guide" />
 
                 <ImageView
                     style="@style/ProfileMenuRowArrow"
