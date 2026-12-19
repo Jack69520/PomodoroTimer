@@ -154,6 +154,7 @@ public class UserPomodoroSettingsRepository {
         copy.lockScreenFullscreenEnabled = src.lockScreenFullscreenEnabled;
         copy.autoStartAfterBreak = src.autoStartAfterBreak;
         copy.strictPomodoro = src.strictPomodoro;
+        copy.exitStopEnabled = src.exitStopEnabled;
         copy.longBreakEnabled = src.longBreakEnabled;
         copy.pomodorosBeforeLongBreak = src.pomodorosBeforeLongBreak;
         copy.longBreakDurationMs = src.longBreakDurationMs;

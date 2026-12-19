@@ -37,6 +37,7 @@ public class PomodoroSettingsActivity extends SubpageActivity {
     private View longBreakDetails;
     private SwitchCompat autoStartSwitch;
     private SwitchCompat strictPomodoroSwitch;
+    private SwitchCompat exitStopSwitch;
     private SwitchCompat longBreakSwitch;
     private SwitchCompat dndSwitch;
     private SwitchCompat autoBlockSwitch;
@@ -77,6 +78,7 @@ public class PomodoroSettingsActivity extends SubpageActivity {
         longBreakDetails = findViewById(R.id.long_break_details);
         autoStartSwitch = findViewById(R.id.auto_start_after_break_switch);
         strictPomodoroSwitch = findViewById(R.id.strict_pomodoro_switch);
+        exitStopSwitch = findViewById(R.id.exit_stop_switch);
         longBreakSwitch = findViewById(R.id.long_break_enabled_switch);
         dndSwitch = findViewById(R.id.dnd_during_focus_switch);
         autoBlockSwitch = findViewById(R.id.auto_block_during_pomodoro_switch);
@@ -110,6 +112,12 @@ public class PomodoroSettingsActivity extends SubpageActivity {
                 return;
             }
             viewModel.dispatch(PomodoroSettingsIntent.setStrictPomodoro(isChecked));
+        });
+        exitStopSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            if (suppressSwitchCallbacks) {
+                return;
+            }
+            viewModel.dispatch(PomodoroSettingsIntent.setExitStop(isChecked));
         });
         longBreakSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
             if (suppressSwitchCallbacks) {
@@ -171,6 +179,7 @@ public class PomodoroSettingsActivity extends SubpageActivity {
         suppressSwitchCallbacks = true;
         autoStartSwitch.setChecked(state.autoStartAfterBreak);
         strictPomodoroSwitch.setChecked(state.strictPomodoro);
+        exitStopSwitch.setChecked(state.exitStopEnabled);
         longBreakSwitch.setChecked(state.longBreakEnabled);
         dndSwitch.setChecked(state.dndEnabled);
         autoBlockSwitch.setChecked(state.autoBlockDuringPomodoro);
