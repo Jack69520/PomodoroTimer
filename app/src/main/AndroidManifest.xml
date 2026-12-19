@@ -282,6 +282,10 @@
             android:theme="@style/Theme.PomodoroTimer.NoActionBar"
             android:exported="false" />
         <activity
+            android:name=".ui.profile.BeginnerGuideActivity"
+            android:theme="@style/Theme.PomodoroTimer.NoActionBar"
+            android:exported="false" />
+        <activity
             android:name=".ui.profile.MedalActivity"
             android:theme="@style/Theme.PomodoroTimer.NoActionBar"
             android:exported="false" />

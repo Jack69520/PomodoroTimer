@@ -13,6 +13,7 @@ public final class FirstRunRepository {
     private static final String PREFS = "first_run_prefs";
     private static final String KEY_AUTH_FLOW_DONE = "first_auth_flow_completed";
     private static final String KEY_ONBOARDING_DONE = "onboarding_completed";
+    private static final String KEY_COACH_TOUR_DONE = "coach_tour_completed";
 
     private static FirstRunRepository instance;
     private final SharedPreferences prefs;
@@ -42,5 +43,14 @@ public final class FirstRunRepository {
 
     public void markOnboardingCompleted() {
         prefs.edit().putBoolean(KEY_ONBOARDING_DONE, true).commit();
+    }
+
+    public boolean isCoachTourCompleted() {
+        return prefs.getBoolean(KEY_COACH_TOUR_DONE, false);
+    }
+
+    /** 引导开始即标记完成，避免中途退出后反复自动弹出。 */
+    public void markCoachTourCompleted() {
+        prefs.edit().putBoolean(KEY_COACH_TOUR_DONE, true).commit();
     }
 }

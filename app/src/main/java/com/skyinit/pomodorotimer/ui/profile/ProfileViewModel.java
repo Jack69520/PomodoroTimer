@@ -132,6 +132,9 @@ public class ProfileViewModel extends ViewModel {
             case OPEN_FAQ:
                 effects.setValue(ProfileEffect.startActivity(FAQActivity.class));
                 break;
+            case OPEN_GUIDE:
+                effects.setValue(ProfileEffect.startActivity(BeginnerGuideActivity.class));
+                break;
             case OPEN_ABOUT:
                 effects.setValue(ProfileEffect.startActivity(AboutActivity.class));
                 break;

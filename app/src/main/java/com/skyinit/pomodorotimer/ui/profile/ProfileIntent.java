@@ -13,6 +13,7 @@ public final class ProfileIntent {
         OPEN_STATS,
         OPEN_MANAGE_BLOCKING,
         OPEN_SETTINGS,
+        OPEN_GUIDE,
         OPEN_FAQ,
         OPEN_ABOUT,
         OPEN_DEV_LAB,
@@ -56,6 +57,10 @@ public final class ProfileIntent {
 
     public static ProfileIntent openSettings() {
         return new ProfileIntent(Type.OPEN_SETTINGS, false, false);
+    }
+
+    public static ProfileIntent openGuide() {
+        return new ProfileIntent(Type.OPEN_GUIDE, false, false);
     }
 
     public static ProfileIntent openFaq() {

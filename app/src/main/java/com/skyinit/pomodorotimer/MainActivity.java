@@ -47,9 +47,11 @@ import androidx.navigation.ui.NavigationUI;
 import android.view.MenuItem;
 
 import com.skyinit.pomodorotimer.data.repository.AppInitializationRepository;
+import com.skyinit.pomodorotimer.data.repository.FirstRunRepository;
 import com.skyinit.pomodorotimer.data.repository.PrivacyConsentRepository;
 import com.skyinit.pomodorotimer.data.repository.SettingsManager;
 import com.skyinit.pomodorotimer.ui.bootstrap.AppBootstrapViewModel;
+import com.skyinit.pomodorotimer.ui.coach.CoachTour;
 import com.skyinit.pomodorotimer.ui.consent.PrivacyConsentActivity;
 import com.skyinit.pomodorotimer.ui.onboarding.FirstRunNavigator;
 import com.skyinit.pomodorotimer.ui.account.ForcePasswordResetNavigator;
@@ -93,6 +95,10 @@ public class MainActivity extends BaseActivity {
     private ActivityResultLauncher<Intent> taskEditLauncher;
     private ActivityResultLauncher<String> customRingtoneAudioLauncher;
     private boolean mainContentInitialized;
+
+    /** 从「新手指引」页触发真实界面高亮引导。 */
+    public static final String EXTRA_START_COACH = "extra_start_coach";
+    private static final long COACH_START_DELAY_MS = 400L;
 
     private final ServiceConnection connection = new ServiceConnection() {
         @Override
@@ -468,6 +474,7 @@ public class MainActivity extends BaseActivity {
             CustomRingtoneAccessController.bind(this, customRingtoneAudioLauncher);
         }
         handleShortcutIntent(getIntent());
+        handleCoachIntent(getIntent(), savedInstanceState == null);
     }
 
     private NavHostFragment getNavHostFragment() {
@@ -547,6 +554,7 @@ public class MainActivity extends BaseActivity {
         setIntent(intent);
         handleNavigationIntent(intent);
         handleShortcutIntent(intent);
+        handleCoachIntent(intent, false);
     }
 
     /** 处理桌面快捷方式入口：快速开始 25 分钟专注、跳转统计页或启用应用屏蔽。 */
@@ -701,6 +709,60 @@ public class MainActivity extends BaseActivity {
                 AppLog.e("MainActivity", "Failed to navigate from intent: " + destinationId, e);
             }
         }
+    }
+
+    /**
+     * 真实界面高亮引导：显式 extra（新手指引页按钮）或首次进入主界面自动触发一次。
+     * 开始即标记完成，避免中途退出后反复弹出。
+     */
+    private void handleCoachIntent(@Nullable Intent intent, boolean allowAuto) {
+        if (intent == null || !mainContentInitialized) {
+            return;
+        }
+        boolean explicit = intent.getBooleanExtra(EXTRA_START_COACH, false);
+        if (explicit) {
+            intent.removeExtra(EXTRA_START_COACH);
+            setIntent(intent);
+        }
+        FirstRunRepository firstRun = FirstRunRepository.getInstance(this);
+        boolean auto = allowAuto
+                && !explicit
+                && firstRun.isOnboardingCompleted()
+                && !firstRun.isCoachTourCompleted();
+        if (!explicit && !auto) {
+            return;
+        }
+
+        runOnUiThreadAfterNavSettled(() -> {
+            if (isFinishing() || isDestroyed()) {
+                return;
+            }
+            if (explicit) {
+                navigateToTopLevelDestination(R.id.nav_home);
+            }
+            new Handler(Looper.getMainLooper()).postDelayed(() -> {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                FirstRunRepository.getInstance(MainActivity.this).markCoachTourCompleted();
+                CoachTour.start(MainActivity.this, buildHomeCoachSteps(), null);
+            }, COACH_START_DELAY_MS);
+        });
+    }
+
+    private static java.util.List<CoachTour.Step> buildHomeCoachSteps() {
+        return java.util.Arrays.asList(
+                new CoachTour.Step(R.id.control_button,
+                        R.string.coach_step1_title, R.string.coach_step1_body),
+                new CoachTour.Step(R.id.timer_text,
+                        R.string.coach_step2_title, R.string.coach_step2_body),
+                new CoachTour.Step(R.id.action_add_todo,
+                        R.string.coach_step3_title, R.string.coach_step3_body),
+                new CoachTour.Step(R.id.todo_list, R.id.todo_empty_view,
+                        R.string.coach_step4_title, R.string.coach_step4_body),
+                new CoachTour.Step(R.id.bottom_navigation,
+                        R.string.coach_step5_title, R.string.coach_step5_body)
+        );
     }
 
     private final AppBlockingEnabler.Host blockingEnablerHost = new AppBlockingEnabler.Host() {
