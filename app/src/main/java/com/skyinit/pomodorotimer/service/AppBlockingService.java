@@ -19,6 +19,7 @@ import com.skyinit.pomodorotimer.util.FocusBlockNavigation;
 import com.skyinit.pomodorotimer.util.FocusBlockOverlayManager;
 import com.skyinit.pomodorotimer.util.PermissionUtils;
 import com.skyinit.pomodorotimer.R;
+import com.skyinit.pomodorotimer.ui.profile.AppBlockingManagementActivity;
 
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -53,9 +54,9 @@ public class AppBlockingService extends Service {
     private static final String TAG = "AppBlockingService";
     private static final String CHANNEL_ID = "app_blocking_channel";
     private static final int NOTIFICATION_ID = 1001;
-    private static final long CHECK_INTERVAL_MS = 2500L;
+    private static final long CHECK_INTERVAL_MS = 1000L;
     private static final long CACHE_REFRESH_INTERVAL_MS = 60_000L;
-    private static final long MIN_BLOCK_INTERVAL_MS = 2500L;
+    private static final long MIN_BLOCK_INTERVAL_MS = 1500L;
 
     private Handler mainHandler;
     private HandlerThread monitorThread;
@@ -159,6 +160,8 @@ public class AppBlockingService extends Service {
     private void handleStartBlocking(Intent intent) {
         if (!PermissionUtils.hasUsageStatsPermission(this)) {
             AppLog.w(TAG, "Usage stats permission not granted");
+            notifyBlockingNotStarted(R.string.blocking_not_started_permission_title,
+                    R.string.blocking_not_started_permission_text);
             return;
         }
 
@@ -241,6 +244,8 @@ public class AppBlockingService extends Service {
         String activeUserId = AccountManager.getInstance(this).getCurrentUserId();
         if (activeUserId == null || activeUserId.isEmpty()) {
             AppLog.w(TAG, "Cannot start blocking without active user");
+            notifyBlockingNotStarted(R.string.blocking_not_started_login_title,
+                    R.string.blocking_not_started_login_text);
             standaloneBlockingActive = false;
             timerBlockingActive = false;
             publishRuntimeState();
@@ -279,6 +284,10 @@ public class AppBlockingService extends Service {
         monitorRunnable = () -> {
             try {
                 if (isMonitoring && isAnyBlockingActive()) {
+                    if (!cacheLoaded.get()) {
+                        // 首检前同步加载名单，堵住"缓存未就绪即全放行"的空窗
+                        loadBlockCache();
+                    }
                     checkAndBlockApps();
                 }
             } catch (Throwable t) {
@@ -344,32 +353,37 @@ public class AppBlockingService extends Service {
         }
         AppExecutors.getInstance().diskIo(() -> {
             try {
-                String userId = blockingUserId;
-                if (userId == null || userId.isEmpty()) {
-                    return;
-                }
-                List<BlockedApp> all = blockedAppDao.getAllAppsSync(userId);
-                Set<String> enabled = new HashSet<>();
-                Set<String> whitelisted = new HashSet<>();
-                if (all != null) {
-                    for (BlockedApp app : all) {
-                        if (app.isWhitelisted) {
-                            whitelisted.add(app.packageName);
-                        } else if (app.isEnabled) {
-                            enabled.add(app.packageName);
-                        }
-                    }
-                }
-                enabledBlockPackages.clear();
-                enabledBlockPackages.addAll(enabled);
-                whitelistedPackages.clear();
-                whitelistedPackages.addAll(whitelisted);
-                lastCacheRefreshMs = System.currentTimeMillis();
-                cacheLoaded.set(true);
+                loadBlockCache();
             } catch (Exception e) {
                 AppLog.e(TAG, "Failed to refresh block cache", e);
             }
         });
+    }
+
+    /** 同步加载屏蔽名单（监控线程首检前与磁盘线程共用；串行化避免 clear/addAll 交错）。 */
+    private synchronized void loadBlockCache() {
+        String userId = blockingUserId;
+        if (userId == null || userId.isEmpty()) {
+            return;
+        }
+        List<BlockedApp> all = blockedAppDao.getAllAppsSync(userId);
+        Set<String> enabled = new HashSet<>();
+        Set<String> whitelisted = new HashSet<>();
+        if (all != null) {
+            for (BlockedApp app : all) {
+                if (app.isWhitelisted) {
+                    whitelisted.add(app.packageName);
+                } else if (app.isEnabled) {
+                    enabled.add(app.packageName);
+                }
+            }
+        }
+        enabledBlockPackages.clear();
+        enabledBlockPackages.addAll(enabled);
+        whitelistedPackages.clear();
+        whitelistedPackages.addAll(whitelisted);
+        lastCacheRefreshMs = System.currentTimeMillis();
+        cacheLoaded.set(true);
     }
 
     private void checkAndBlockApps() {
@@ -450,8 +464,8 @@ public class AppBlockingService extends Service {
     private final ConcurrentHashMap<String, Boolean> systemPartitionCache = new ConcurrentHashMap<>();
 
     /**
-     * 判定是否应拦截：缓存未就绪时一律放行；
-     * 未入库的系统分区包一律不拦（隐藏=不管）；第三方未知包可按默认策略拦并异步入库。
+     * 判定是否应拦截：缓存未就绪时一律放行（监控线程首检前会同步加载）；
+     * 未入库且不在管理范围的系统包不拦（隐藏=不管）；管理范围内的未知包按默认策略拦并异步入库。
      */
     private boolean isAppBlocked(String packageName) {
         if (!cacheLoaded.get()) {
@@ -473,8 +487,11 @@ public class AppBlockingService extends Service {
             return true;
         }
 
-        // 未入库：系统分区 → 不拦不插入；第三方 → 可按默认策略拦并补入库
-        if (isSystemPartitionPackage(packageName)) {
+        // 未入库：仅"纳入管理"的系统应用参与默认判定，其余系统包不拦（隐藏=不管）；
+        // 第三方 → 可按默认策略拦并补入库
+        boolean inManagedScope = !isSystemPartitionPackage(packageName)
+                || policy.shouldIncludeInManagedList(packageName);
+        if (!inManagedScope) {
             return false;
         }
 
@@ -582,6 +599,30 @@ public class AppBlockingService extends Service {
         } catch (Exception e) {
             AppLog.w(TAG, "Failed to resolve session start for block record", e);
             return 0L;
+        }
+    }
+
+    /** 屏蔽未生效时给出可见提示，避免"以为在屏蔽其实没屏蔽"。 */
+    private void notifyBlockingNotStarted(int titleRes, int textRes) {
+        try {
+            Intent intent = new Intent(this, AppBlockingManagementActivity.class);
+            PendingIntent pendingIntent = PendingIntent.getActivity(this, 1002, intent,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CHANNEL_ID)
+                    .setContentTitle(getString(titleRes))
+                    .setContentText(getString(textRes))
+                    .setSmallIcon(R.drawable.ic_timer)
+                    .setContentIntent(pendingIntent)
+                    .setAutoCancel(true)
+                    .setOnlyAlertOnce(true)
+                    .setPriority(NotificationCompat.PRIORITY_HIGH);
+            NotificationManager manager =
+                    (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (manager != null) {
+                manager.notify(1002, builder.build());
+            }
+        } catch (Exception e) {
+            AppLog.e(TAG, "Error showing blocking warning", e);
         }
     }
 

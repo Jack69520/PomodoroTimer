@@ -7,6 +7,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
 import android.view.Gravity;
+import android.view.ContextThemeWrapper;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.WindowManager;
@@ -49,7 +50,12 @@ public final class FocusBlockOverlayManager {
                 if (windowManager == null) {
                     windowManager = (WindowManager) appContext.getSystemService(Context.WINDOW_SERVICE);
                 }
-                overlayView = LayoutInflater.from(appContext).inflate(R.layout.overlay_focus_block, null);
+                // 显式套用应用主主题：服务/应用上下文的主题可能未带 Material 属性，
+                // 直接膨胀 MaterialButton 会因 ThemeEnforcement 失败
+                Context themedContext = new ContextThemeWrapper(appContext,
+                        com.skyinit.pomodorotimer.R.style.Theme_PomodoroTimer);
+                overlayView = LayoutInflater.from(themedContext)
+                        .inflate(R.layout.overlay_focus_block, null);
                 TextView messageView = overlayView.findViewById(R.id.overlay_message);
                 if (messageView != null && blockedAppLabel != null && !blockedAppLabel.isEmpty()) {
                     messageView.setText(appContext.getString(R.string.focus_block_overlay_message_with_app, blockedAppLabel));

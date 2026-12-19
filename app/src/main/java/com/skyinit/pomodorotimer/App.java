@@ -12,6 +12,7 @@ import com.skyinit.pomodorotimer.util.AppCategoryRulesLoader;
 import com.skyinit.pomodorotimer.util.AppExecutors;
 import com.skyinit.pomodorotimer.util.AppLog;
 import com.skyinit.pomodorotimer.util.CategoryDefaults;
+import com.skyinit.pomodorotimer.util.ExitStopWatcher;
 import com.skyinit.pomodorotimer.util.FocusDndHelper;
 
 import android.app.Application;
@@ -52,6 +53,7 @@ public class App extends Application {
         DebugConfig.init(this);
         instance = this;
         installCrashHandler();
+        ExitStopWatcher.install(this);
 
         if (PrivacyConsentRepository.getInstance(this).hasAccepted() && shouldAutoInitializeAfterConsent()) {
             initializeAfterConsent(null);

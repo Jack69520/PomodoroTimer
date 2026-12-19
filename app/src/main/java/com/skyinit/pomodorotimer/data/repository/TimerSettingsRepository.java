@@ -81,6 +81,15 @@ public class TimerSettingsRepository {
                 settings -> settings.autoBlockDuringPomodoro = enabled);
     }
 
+    public boolean isExitStopEnabled() {
+        return pomodoroSettingsRepository.getSettings().exitStopEnabled;
+    }
+
+    public void setExitStopEnabled(boolean enabled) {
+        pomodoroSettingsRepository.applyUpdate(
+                settings -> settings.exitStopEnabled = enabled);
+    }
+
     public boolean isLockScreenFullscreenEnabled() {
         return pomodoroSettingsRepository.getSettings().lockScreenFullscreenEnabled;
     }

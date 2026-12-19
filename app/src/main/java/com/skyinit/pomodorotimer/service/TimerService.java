@@ -30,7 +30,10 @@ import android.content.pm.ServiceInfo;
 import android.app.ActivityManager;
 import androidx.core.content.ContextCompat;
 import android.media.AudioAttributes;
+import android.media.MediaMetadata;
 import android.media.MediaPlayer;
+import android.media.session.MediaSession;
+import android.media.session.PlaybackState;
 import android.media.RingtoneManager;
 import android.net.Uri;
 import android.os.Binder;
@@ -92,6 +95,8 @@ public class TimerService extends Service {
     private static final int NOTIFICATION_ID_ALERT_BREAK_ENDED = 4;
     private static final int NOTIFICATION_ID_ALERT_STUDY_AUTO_STARTED = 5;
     private static final int NOTIFICATION_ID_ALERT_FAILED = 6;
+    private static final int NOTIFICATION_ID_ALERT_EXIT_STOP = 7;
+    private static final int NOTIFICATION_ID_BLOCKING_DEGRADED = 8;
     /** 连续提醒之间的间隔，避免通知与铃声互相覆盖。 */
     private static final long ALERT_SEQUENCE_GAP_MS = 800L;
     private static final long TICK_INTERVAL_MS = 1000L;
@@ -121,6 +126,8 @@ public class TimerService extends Service {
     public static final String ACTION_EVALUATE_CHECKPOINT = "EVALUATE_CHECKPOINT";
     public static final String ACTION_ACTIVITY_ENDED_BROADCAST = "com.skyinit.pomodorotimer.ACTION_ACTIVITY_ENDED";
     public static final String ACTION_FORCE_FAIL = "FORCE_FAIL";
+    /** 严格模式：用户离开应用，停止本轮计时并通知提醒。 */
+    public static final String ACTION_EXIT_STOP = "EXIT_STOP";
 
     public static final String EXTRA_TASK_ID = "task_id";
     public static final String EXTRA_TASK_TITLE = "task_title";
@@ -194,6 +201,8 @@ public class TimerService extends Service {
     private final List<String> sessionPauseReasons = new ArrayList<>();
     private long pauseStartElapsedRealtime;
     private long plannedDurationMs;
+    private MediaSession mediaSession;
+    private long lastBlockingDegradedSessionStart = -1L;
     /** 已结束暂停段累计（elapsed）；当前未结束段在结算时另计。 */
     private long totalPausedElapsedMs;
     private long lastCheckpointSaveElapsed;
@@ -231,7 +240,8 @@ public class TimerService extends Service {
         STUDY_STARTED,
         BREAK_STARTED,
         BREAK_ENDED,
-        SESSION_FAILED
+        SESSION_FAILED,
+        EXIT_STOPPED
     }
 
     /** 供 TimerService 绑定 Activity 时获取服务实例。 */
@@ -269,6 +279,7 @@ public class TimerService extends Service {
         timeLeftInMillis = timerSettingsRepository.getDefaultStudyTimeMs();
         settingsManager = container.getSettingsManager();
         lockScreenPresenter = new LockScreenPresenter(this);
+        setupMediaSession();
         syncAlertChannelSound();
         timerHandler = new Handler(Looper.getMainLooper());
         pauseTimeoutHandler = new Handler(Looper.getMainLooper());
@@ -310,7 +321,71 @@ public class TimerService extends Service {
                 canPause(),
                 isCurrentPauseReasonSettled(),
                 pauseCount);
+        syncMediaSession();
         syncLockScreenPresenter();
+    }
+
+    /**
+     * 媒体会话：让状态栏"小岛"/控制中心/锁屏媒体卡片识别本计时器。
+     * Android 无厂商小岛 API，通用适配路径 = 时长通知（已具备）+ MediaSession 播放态。
+     */
+    private void setupMediaSession() {
+        mediaSession = new MediaSession(this, "PomodoroTimer");
+        mediaSession.setFlags(MediaSession.FLAG_HANDLES_MEDIA_BUTTONS
+                | MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS);
+        mediaSession.setSessionActivity(buildTimerActivityPendingIntent(false));
+        mediaSession.setCallback(new MediaSession.Callback() {
+            @Override
+            public void onPlay() {
+                if (isPaused) {
+                    resumeTimer();
+                }
+            }
+
+            @Override
+            public void onPause() {
+                if (isRunning) {
+                    pauseTimer();
+                }
+            }
+        });
+        mediaSession.setActive(true);
+    }
+
+    private void syncMediaSession() {
+        if (mediaSession == null) {
+            return;
+        }
+        boolean active = isRunning || isPaused;
+        if (mediaSession.isActive() != active) {
+            mediaSession.setActive(active);
+        }
+        if (!active) {
+            return;
+        }
+        long duration = plannedDurationMs > 0L
+                ? plannedDurationMs
+                : (sessionType == 1 ? getBreakTimeMs() : getDefaultStudyTimeMs());
+        long position = Math.max(0L, Math.min(duration, duration - getTimeLeft()));
+        String title = sessionType == 1
+                ? getString(isLongBreak
+                        ? R.string.timer_notification_title_long_break
+                        : R.string.timer_notification_title_break)
+                : getString(R.string.timer_notification_title_study);
+        mediaSession.setMetadata(new MediaMetadata.Builder()
+                .putString(MediaMetadata.METADATA_KEY_TITLE, title)
+                .putLong(MediaMetadata.METADATA_KEY_DURATION, duration)
+                .build());
+        int playbackState = isRunning
+                ? PlaybackState.STATE_PLAYING
+                : PlaybackState.STATE_PAUSED;
+        mediaSession.setPlaybackState(new PlaybackState.Builder()
+                .setActions(PlaybackState.ACTION_PLAY_PAUSE
+                        | PlaybackState.ACTION_PLAY
+                        | PlaybackState.ACTION_PAUSE)
+                .setState(playbackState, position,
+                        playbackState == PlaybackState.STATE_PLAYING ? 1f : 0f)
+                .build());
     }
 
     private void syncLockScreenPresenter() {
@@ -423,6 +498,8 @@ public class TimerService extends Service {
                 pauseTimerWithReason(intent.getStringExtra(EXTRA_PAUSE_REASON));
             } else if (ACTION_FORCE_FAIL.equals(action)) {
                 endSessionDueToLeave();
+            } else if (ACTION_EXIT_STOP.equals(action)) {
+                handleExitStop();
             } else if (ACTION_PAUSE_TIMEOUT.equals(action)) {
                 handlePauseTimeoutAlarm(alarmGeneration);
             } else if (ACTION_SESSION_COMPLETE.equals(action)) {
@@ -1157,6 +1234,19 @@ public class TimerService extends Service {
         resetTimerInternal(true, true, SessionEndReason.FORCE_FAIL, true);
     }
 
+    /** 严格模式（退出即停）：离开应用时按用户中止结算本轮计时并发送通知提醒。 */
+    private void handleExitStop() {
+        if (timerSettingsRepository == null || !timerSettingsRepository.isExitStopEnabled()) {
+            return;
+        }
+        if (!isRunning && !isPaused) {
+            return;
+        }
+        AppLog.i(TAG, "Exit-stop: user left app, stopping active session");
+        resetTimerInternal(true, true, SessionEndReason.USER_ABORT, false);
+        dispatchSessionAlert(SessionAlert.EXIT_STOPPED);
+    }
+
     public void resetTimer() {
         resetTimer(SessionEndReason.USER_ABORT);
     }
@@ -1624,6 +1714,8 @@ public class TimerService extends Service {
                         : NOTIFICATION_ID_ALERT_STUDY_STARTED;
             case BREAK_ENDED:
                 return NOTIFICATION_ID_ALERT_BREAK_ENDED;
+            case EXIT_STOPPED:
+                return NOTIFICATION_ID_ALERT_EXIT_STOP;
             case SESSION_FAILED:
             default:
                 return NOTIFICATION_ID_ALERT_FAILED;
@@ -1681,6 +1773,12 @@ public class TimerService extends Service {
                 builder.setContentTitle(getString(R.string.timer_notification_fail_title));
                 builder.setContentText(getString(R.string.timer_notification_fail_message));
                 builder.setCategory(NotificationCompat.CATEGORY_REMINDER);
+                break;
+            case EXIT_STOPPED:
+                builder.setContentTitle(getString(R.string.timer_exit_stop_title));
+                builder.setContentText(getString(R.string.timer_exit_stop_text));
+                builder.setCategory(NotificationCompat.CATEGORY_REMINDER);
+                builder.setContentIntent(buildTimerActivityPendingIntent(false));
                 break;
             default:
                 break;
@@ -1870,6 +1968,8 @@ public class TimerService extends Service {
         manager.cancel(NOTIFICATION_ID_ALERT_BREAK_ENDED);
         manager.cancel(NOTIFICATION_ID_ALERT_STUDY_AUTO_STARTED);
         manager.cancel(NOTIFICATION_ID_ALERT_FAILED);
+        manager.cancel(NOTIFICATION_ID_ALERT_EXIT_STOP);
+        manager.cancel(NOTIFICATION_ID_BLOCKING_DEGRADED);
         manager.cancel(LockScreenPresenter.NOTIFICATION_ID_LOCK_PRESENT);
     }
 
@@ -1877,6 +1977,8 @@ public class TimerService extends Service {
     public void onTaskRemoved(Intent rootIntent) {
         // 用户划掉最近任务时落盘，便于下次启动恢复
         saveCheckpoint();
+        // 严格模式：划掉任务视同离开应用，立即停止计时并提醒
+        handleExitStop();
         super.onTaskRemoved(rootIntent);
     }
 
@@ -1885,6 +1987,11 @@ public class TimerService extends Service {
         unregisterLockScreenReceiver();
         if (lockScreenPresenter != null) {
             lockScreenPresenter.teardown();
+        }
+        if (mediaSession != null) {
+            mediaSession.setActive(false);
+            mediaSession.release();
+            mediaSession = null;
         }
         boolean sessionActive = isRunning || isPaused || awaitingPostBreakChoice;
         if (sessionActive) {
@@ -2085,9 +2192,34 @@ public class TimerService extends Service {
             return;
         }
         if (!PermissionUtils.hasAllAppBlockingPermissions(this)) {
+            if (lastBlockingDegradedSessionStart != sessionStartTime) {
+                lastBlockingDegradedSessionStart = sessionStartTime;
+                notifyTimerBlockingDegraded();
+            }
             return;
         }
         AppBlockingServiceUtils.startTimerBlocking(this, sessionStartTime);
+    }
+
+    /** 屏蔽权限不完整时明确告知，避免用户误以为计时期间屏蔽生效。 */
+    private void notifyTimerBlockingDegraded() {
+        if (!NotificationPermission.hasNotificationPermission(this)) {
+            return;
+        }
+        try {
+            NotificationCompat.Builder builder =
+                    new NotificationCompat.Builder(this, CHANNEL_ID_ALERTS)
+                            .setContentTitle(getString(R.string.timer_blocking_degraded_title))
+                            .setContentText(getString(R.string.timer_blocking_degraded_text))
+                            .setSmallIcon(R.drawable.ic_timer)
+                            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+                            .setOnlyAlertOnce(true)
+                            .setAutoCancel(true);
+            NotificationManagerCompat.from(this)
+                    .notify(NOTIFICATION_ID_BLOCKING_DEGRADED, builder.build());
+        } catch (Exception e) {
+            AppLog.w(TAG, "Failed to notify blocking degraded", e);
+        }
     }
 
     private void stopTimerBlocking() {

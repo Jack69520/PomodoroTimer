@@ -45,6 +45,10 @@ public class UserPomodoroSettings {
      * 严格番茄：开启后仅完整番茄计入专注时长与完成数（默认关闭；仅影响后续写入）。
      */
     public boolean strictPomodoro;
+    /**
+     * 严格模式（退出即停）：用户离开应用（回桌面/切后台/划掉任务）时立即停止本轮计时并发送通知提醒。
+     */
+    public boolean exitStopEnabled;
     public boolean longBreakEnabled;
     public int pomodorosBeforeLongBreak;
     public long longBreakDurationMs;
@@ -69,6 +73,7 @@ public class UserPomodoroSettings {
         lockScreenFullscreenEnabled = false;
         autoStartAfterBreak = false;
         strictPomodoro = false;
+        exitStopEnabled = true;
         longBreakEnabled = false;
         pomodorosBeforeLongBreak = DEFAULT_POMODOROS_BEFORE_LONG_BREAK;
         longBreakDurationMs = DEFAULT_LONG_BREAK_MS;

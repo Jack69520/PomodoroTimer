@@ -15,6 +15,7 @@ public final class PomodoroSettingsIntent {
         SET_PAUSE_REASON_PROMPT_MODE,
         SET_AUTO_START,
         SET_STRICT_POMODORO,
+        SET_EXIT_STOP,
         SET_LONG_BREAK_ENABLED,
         SET_LONG_BREAK_INTERVAL,
         SET_LONG_BREAK_DURATION,
@@ -81,6 +82,10 @@ public final class PomodoroSettingsIntent {
     @NonNull
     public static PomodoroSettingsIntent setStrictPomodoro(boolean enabled) {
         return new PomodoroSettingsIntent(Type.SET_STRICT_POMODORO, 0, 0, enabled);
+    }
+
+    public static PomodoroSettingsIntent setExitStop(boolean enabled) {
+        return new PomodoroSettingsIntent(Type.SET_EXIT_STOP, 0, 0, enabled);
     }
 
     @NonNull
