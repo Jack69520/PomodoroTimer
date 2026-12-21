@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/SettingsNavRow"
+    android:screenReaderFocusable="true">
+
+    <TextView
+        android:id="@+id/open_source_link_title"
+        style="@style/ProfileMenuRowText"
+        android:layout_marginEnd="12dp"
+        android:importantForAccessibility="no" />
+
+    <ImageView
+        style="@style/ProfileMenuRowArrow"
+        android:alpha="1"
+        android:contentDescription="@null"
+        android:importantForAccessibility="no"
+        android:src="@drawable/ic_open_in_new" />
+</LinearLayout>

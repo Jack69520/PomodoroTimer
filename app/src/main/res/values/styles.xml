@@ -83,6 +83,15 @@
         <item name="android:paddingBottom">12dp</item>
     </style>
 
+    <style name="OpenSourceComponentGroup">
+        <item name="android:orientation">vertical</item>
+        <item name="android:background">@drawable/bg_profile_surface</item>
+        <item name="android:clipToOutline">true</item>
+        <item name="android:divider">@drawable/bg_profile_divider</item>
+        <item name="android:dividerPadding">16dp</item>
+        <item name="android:showDividers">middle</item>
+    </style>
+
     <style name="SettingsNavRowValue">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>

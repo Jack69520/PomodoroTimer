@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical">
@@ -11,113 +13,208 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:background="@android:color/transparent"
-        android:gravity="center_horizontal"
         android:orientation="vertical"
         android:paddingStart="12dp"
-        android:paddingTop="12dp"
         android:paddingEnd="12dp"
-        android:paddingBottom="24dp">
+        android:paddingBottom="20dp">
 
-        <ImageView
-            android:id="@+id/iv_app_icon"
-            android:layout_width="90dp"
-            android:layout_height="90dp"
-            android:adjustViewBounds="true"
-            android:scaleType="fitCenter" />
-
-        <TextView
-            android:id="@+id/tv_app_name"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="28dp"
-            android:gravity="center"
-            android:textColor="@color/text_primary"
-            android:textSize="28sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/tv_app_version"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:gravity="center"
-            android:textColor="@color/text_secondary"
-            android:textSize="16sp" />
-
-        <Space
+        <ScrollView
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_weight="1" />
+            android:layout_weight="1">
 
-        <LinearLayout
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="3dp"
-            android:gravity="center"
-            android:orientation="horizontal">
-
-            <TextView
-                android:id="@+id/tv_privacy_policy"
-                android:layout_width="wrap_content"
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:background="?attr/selectableItemBackground"
-                android:clickable="true"
-                android:focusable="true"
-                android:text="@string/title_privacy_policy"
-                android:textColor="@color/brand"
-                android:textSize="14sp" />
+                android:gravity="center_horizontal"
+                android:orientation="vertical"
+                android:paddingTop="24dp"
+                android:paddingBottom="12dp">
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/about_link_separator"
-                android:textColor="@color/text_secondary"
-                android:textSize="14sp" />
+                <ImageView
+                    android:id="@+id/iv_app_icon"
+                    android:layout_width="80dp"
+                    android:layout_height="80dp"
+                    android:contentDescription="@null"
+                    android:scaleType="fitCenter"
+                    android:src="@mipmap/ic_launcher" />
 
-            <TextView
-                android:id="@+id/tv_user_agreement"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:background="?attr/selectableItemBackground"
-                android:clickable="true"
-                android:focusable="true"
-                android:text="@string/title_user_agreement"
-                android:textColor="@color/brand"
-                android:textSize="14sp" />
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:accessibilityHeading="true"
+                    android:gravity="center"
+                    android:text="@string/app_name"
+                    android:textColor="@color/text_primary"
+                    android:textSize="24sp"
+                    android:textStyle="bold" />
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/about_link_separator"
-                android:textColor="@color/text_secondary"
-                android:textSize="14sp" />
+                <TextView
+                    android:id="@+id/tv_app_version"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:gravity="center"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="14sp"
+                    tools:text="版本 1.0.2" />
 
-            <TextView
-                android:id="@+id/tv_open_source_licenses"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:background="?attr/selectableItemBackground"
-                android:clickable="true"
-                android:focusable="true"
-                android:text="@string/title_open_source_licenses"
-                android:textColor="@color/brand"
-                android:textSize="14sp" />
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="40dp"
+                    android:background="@drawable/bg_profile_surface"
+                    android:clipToOutline="true"
+                    android:divider="@drawable/bg_profile_divider"
+                    android:dividerPadding="16dp"
+                    android:orientation="vertical"
+                    android:showDividers="middle">
 
-        </LinearLayout>
+                    <LinearLayout
+                        android:id="@+id/row_github"
+                        style="@style/SettingsNavRow"
+                        android:contentDescription="@string/about_github_browser_label">
+
+                        <ImageView
+                            android:layout_width="32dp"
+                            android:layout_height="32dp"
+                            android:layout_marginEnd="8dp"
+                            android:contentDescription="@null"
+                            android:scaleType="fitCenter"
+                            android:src="@drawable/ic_github_invertocat" />
+
+                        <TextView
+                            style="@style/ProfileMenuRowText"
+                            android:importantForAccessibility="no"
+                            android:text="@string/about_github" />
+
+                        <ImageView
+                            style="@style/ProfileMenuRowArrow"
+                            android:alpha="1"
+                            android:contentDescription="@null"
+                            android:src="@drawable/ic_open_in_new"
+                            app:tint="@color/text_secondary" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/row_feedback"
+                        style="@style/SettingsNavRow"
+                        android:contentDescription="@string/about_feedback_browser_label">
+
+                        <TextView
+                            style="@style/ProfileMenuRowText"
+                            android:importantForAccessibility="no"
+                            android:text="@string/about_feedback" />
+
+                        <ImageView
+                            style="@style/ProfileMenuRowArrow"
+                            android:alpha="1"
+                            android:contentDescription="@null"
+                            android:src="@drawable/ic_open_in_new"
+                            app:tint="@color/text_secondary" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/row_check_updates"
+                        style="@style/SettingsNavRow"
+                        android:contentDescription="@string/about_check_updates_browser_label">
+
+                        <TextView
+                            style="@style/ProfileMenuRowText"
+                            android:importantForAccessibility="no"
+                            android:text="@string/about_check_updates" />
+
+                        <ImageView
+                            style="@style/ProfileMenuRowArrow"
+                            android:alpha="1"
+                            android:contentDescription="@null"
+                            android:src="@drawable/ic_open_in_new"
+                            app:tint="@color/text_secondary" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_profile_surface"
+                    android:clipToOutline="true"
+                    android:divider="@drawable/bg_profile_divider"
+                    android:dividerPadding="16dp"
+                    android:orientation="vertical"
+                    android:showDividers="middle">
+
+                    <LinearLayout
+                        android:id="@+id/row_privacy_policy"
+                        style="@style/SettingsNavRow"
+                        android:screenReaderFocusable="true">
+
+                        <TextView
+                            style="@style/ProfileMenuRowText"
+                            android:text="@string/title_privacy_policy" />
+
+                        <ImageView
+                            style="@style/ProfileMenuRowArrow"
+                            android:alpha="1"
+                            android:contentDescription="@null"
+                            android:src="@drawable/ic_arrow_right"
+                            app:tint="@color/text_secondary" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/row_user_agreement"
+                        style="@style/SettingsNavRow"
+                        android:screenReaderFocusable="true">
+
+                        <TextView
+                            style="@style/ProfileMenuRowText"
+                            android:text="@string/title_user_agreement" />
+
+                        <ImageView
+                            style="@style/ProfileMenuRowArrow"
+                            android:alpha="1"
+                            android:contentDescription="@null"
+                            android:src="@drawable/ic_arrow_right"
+                            app:tint="@color/text_secondary" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/row_open_source_licenses"
+                        style="@style/SettingsNavRow"
+                        android:screenReaderFocusable="true">
+
+                        <TextView
+                            style="@style/ProfileMenuRowText"
+                            android:text="@string/title_open_source_licenses" />
+
+                        <ImageView
+                            style="@style/ProfileMenuRowArrow"
+                            android:alpha="1"
+                            android:contentDescription="@null"
+                            android:src="@drawable/ic_arrow_right"
+                            app:tint="@color/text_secondary" />
+                    </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
+        </ScrollView>
 
         <TextView
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:gravity="center"
             android:text="@string/about_copyright_en"
             android:textColor="@color/text_secondary"
-            android:textSize="14sp" />
+            android:textSize="13sp" />
 
         <TextView
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:gravity="center"
             android:text="@string/about_copyright_zh"
             android:textColor="@color/text_secondary"
-            android:textSize="14sp" />
+            android:textSize="13sp" />
     </LinearLayout>
 </LinearLayout>

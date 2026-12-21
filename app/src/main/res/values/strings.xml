@@ -15,9 +15,9 @@
     <string name="title_privacy_policy">隐私政策</string>
     <string name="title_user_agreement">用户服务协议</string>
     <string name="title_open_source_licenses">第三方开源组件</string>
-    <string name="open_source_column_name">组件名称</string>
-    <string name="open_source_column_license">开源协议</string>
-    <string name="open_source_apache_license_title">Apache License 2.0</string>
+    <string name="open_source_apache_official">Apache License 2.0 官网</string>
+    <string name="open_source_app_license_heading">Apache-2.0</string>
+    <string name="open_source_open_in_browser">在浏览器中打开：%1$s</string>
     <string name="open_source_license_load_failed">开源协议加载失败</string>
     <string name="legal_document_load_failed">文档加载失败</string>
 
@@ -1050,8 +1050,17 @@
     <string name="app_type_normal">普通应用</string>
 
     <!-- About -->
-    <string name="about_link_separator"> · </string>
-    <string name="about_copyright_en">Copyright © 2025-2026 Jack. All Rights Reserved.</string>
+    <string name="about_app_version">版本 %1$s</string>
+    <string name="about_github" translatable="false">GitHub</string>
+    <string name="about_github_browser_label">在浏览器中打开 GitHub 仓库</string>
+    <string name="about_feedback">问题反馈</string>
+    <string name="about_feedback_browser_label">在浏览器中打开问题反馈页面</string>
+    <string name="about_check_updates">检查更新</string>
+    <string name="about_check_updates_browser_label">在浏览器中打开发布页面，检查更新</string>
+    <string name="about_browser_unavailable">没有可用的浏览器</string>
+    <string name="about_copy_link">复制链接</string>
+    <string name="about_link_copied">链接已复制</string>
+    <string name="about_copyright_en">Copyright © 开发者. All Rights Reserved.</string>
     <string name="about_copyright_zh">版权所有 侵权必究</string>
 
     <!-- Layout placeholders (design-time defaults, replaced at runtime) -->
