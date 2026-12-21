@@ -93,7 +93,7 @@ Release 构建默认开启 minify 与 shrinkResources。
 ## 环境要求
 
 - **Android Studio**（推荐最新稳定版）
-- **JDK 11** 或更高版本
+- **JDK 17** 或更高版本
 - **Android SDK**，含 compileSdk / targetSdk 36
 - 无需后端、API Key 或网络配置
 
@@ -195,7 +195,8 @@ PomodoroTimer/
 | `ACCESS_NOTIFICATION_POLICY` | 专注勿扰 |
 | `PACKAGE_USAGE_STATS` | 检测前台应用（屏蔽） |
 | `SYSTEM_ALERT_WINDOW` | 屏蔽遮罩 |
-| `QUERY_ALL_PACKAGES` | 扫描已安装应用 |
+| `android.permission.QUERY_ALL_PACKAGES` | Android 11 及以上的应用可见性权限；仅用于应用屏蔽，不作其他用途 |
+| `com.android.permission.GET_INSTALLED_APPS` | 支持该权限的厂商系统上的应用列表访问；仅用于应用屏蔽，不作其他用途 |
 | `VIBRATE` | 提醒振动 |
 | `CAMERA` / `READ_MEDIA_IMAGES` | 头像 |
 | `READ_MEDIA_AUDIO`（及旧版存储读权限） | 自定义铃声 |

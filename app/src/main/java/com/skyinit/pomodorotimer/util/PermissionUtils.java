@@ -73,7 +73,11 @@ public class PermissionUtils {
     }
     
     /**
-     * 检查是否有查询所有应用权限（Android 官方 QUERY_ALL_PACKAGES）。
+     * Android 11+ 按完整权限名向系统检查 QUERY_ALL_PACKAGES；低版本的 true 表示功能无需此权限，
+     * 不是授权记录。权限披露页必须单独将低版本标为「无需授权」。
+     * On Android 11+, check the grant for the full QUERY_ALL_PACKAGES permission name. On older
+     * versions, true means the feature does not require this permission, not that it was granted.
+     * The disclosure screen must show “Not required” separately.
      */
     public static boolean hasQueryAllPackagesPermission(Context context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -84,8 +88,10 @@ public class PermissionUtils {
     }
 
     /**
-     * 当前系统是否支持国产「读取应用列表」运行时权限（系统已注册该权限名）。
-     * 原生 Android / 不需要该权限的海外 ROM：{@link PackageManager#getPermissionInfo} 找不到 → false。
+     * 既有方法名保留：它只检查系统是否注册了 OEM 权限，不检查是否已授予或可在运行时申请。
+     * 原生 Android 等未注册该权限的系统返回 false。权限声明存在于应用清单不等于系统已注册它。
+     * Despite its historical name, this method checks only whether the OS defines the OEM permission,
+     * not whether it was granted or can be requested at runtime. A manifest declaration is not an OS definition.
      */
     public static boolean supportsGetInstalledAppsRuntimePermission(Context context) {
         return getPermissionInfoOrNull(context, PERMISSION_GET_INSTALLED_APPS) != null;
@@ -113,7 +119,11 @@ public class PermissionUtils {
                 != PackageManager.PERMISSION_GRANTED;
     }
 
-    /** 官方 QUERY_ALL_PACKAGES +（若系统支持）OEM GET_INSTALLED_APPS 均已满足。 */
+    /**
+     * 应用屏蔽的合并前置条件，将系统不要求的权限视为已满足。不得用于权限页的逐项授权状态。
+     * Combined prerequisite for app blocking. Permissions not required by the OS count as satisfied;
+     * do not use this result as the grant status of either permission on the disclosure screen.
+     */
     public static boolean hasInstalledAppsVisibilityPermission(Context context) {
         return hasQueryAllPackagesPermission(context) && hasGetInstalledAppsPermission(context);
     }
@@ -161,9 +171,17 @@ public class PermissionUtils {
         if (hasQueryAllPackagesPermission(context)) {
             return false;
         }
-        PermissionInfo info = getPermissionInfoOrNull(
-                context, android.Manifest.permission.QUERY_ALL_PACKAGES);
-        // 未注册或非 dangerous：不能靠 requestPermissions 拿到
+        return isRuntimePermission(context, android.Manifest.permission.QUERY_ALL_PACKAGES);
+    }
+
+    /**
+     * 读取系统权限定义中的基础保护级别，仅用于判断能否走运行时弹窗；查询不到定义时不尝试弹窗。
+     * 不能用该结果判断本应用是否已获授权，也无需枚举已安装应用。
+     * Read the system definition's base protection level only to decide if a runtime prompt is
+     * available. With no definition, do not prompt. This checks neither the current grant nor the app list.
+     */
+    static boolean isRuntimePermission(Context context, String permission) {
+        PermissionInfo info = getPermissionInfoOrNull(context, permission);
         return info != null && isDangerousPermission(info);
     }
 

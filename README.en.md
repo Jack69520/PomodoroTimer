@@ -93,7 +93,7 @@ Release builds enable minify and shrinkResources by default.
 ## Requirements
 
 - **Android Studio** (latest stable recommended)
-- **JDK 11** or newer
+- **JDK 17** or newer
 - **Android SDK** with compileSdk / targetSdk 36
 - No backend, API keys, or network setup
 
@@ -195,7 +195,8 @@ PomodoroTimer/
 | `ACCESS_NOTIFICATION_POLICY` | Focus DND |
 | `PACKAGE_USAGE_STATS` | Detect foreground apps (blocking) |
 | `SYSTEM_ALERT_WINDOW` | Blocking overlay |
-| `QUERY_ALL_PACKAGES` | Scan installed apps |
+| `android.permission.QUERY_ALL_PACKAGES` | Package visibility on Android 11 and later; used only for app blocking |
+| `com.android.permission.GET_INSTALLED_APPS` | Installed-app list access on devices that define the OEM permission; used only for app blocking |
 | `VIBRATE` | Reminder vibration |
 | `CAMERA` / `READ_MEDIA_IMAGES` | Avatar |
 | `READ_MEDIA_AUDIO` (and legacy storage read) | Custom ringtone |

@@ -35,6 +35,8 @@ public class SystemPermissionsActivity extends SubpageActivity {
     private View permissionRowBatteryOptimization;
     private View permissionRowUsageStats;
     private View permissionRowOverlay;
+    private View permissionRowGetInstalledApps;
+    private View permissionRowQueryAllPackages;
     private TextView permissionStatusNotification;
     private TextView permissionStatusMediaFiles;
     private TextView permissionStatusMusicAudio;
@@ -44,6 +46,8 @@ public class SystemPermissionsActivity extends SubpageActivity {
     private TextView permissionStatusBatteryOptimization;
     private TextView permissionStatusUsageStats;
     private TextView permissionStatusOverlay;
+    private TextView permissionStatusGetInstalledApps;
+    private TextView permissionStatusQueryAllPackages;
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -77,6 +81,8 @@ public class SystemPermissionsActivity extends SubpageActivity {
         permissionRowBatteryOptimization = findViewById(R.id.permission_row_battery_optimization);
         permissionRowUsageStats = findViewById(R.id.permission_row_usage_stats);
         permissionRowOverlay = findViewById(R.id.permission_row_overlay);
+        permissionRowGetInstalledApps = findViewById(R.id.permission_row_get_installed_apps);
+        permissionRowQueryAllPackages = findViewById(R.id.permission_row_query_all_packages);
         permissionStatusNotification = findViewById(R.id.permission_status_notification);
         permissionStatusMediaFiles = findViewById(R.id.permission_status_media_files);
         permissionStatusMusicAudio = findViewById(R.id.permission_status_music_audio);
@@ -86,6 +92,8 @@ public class SystemPermissionsActivity extends SubpageActivity {
         permissionStatusBatteryOptimization = findViewById(R.id.permission_status_battery_optimization);
         permissionStatusUsageStats = findViewById(R.id.permission_status_usage_stats);
         permissionStatusOverlay = findViewById(R.id.permission_status_overlay);
+        permissionStatusGetInstalledApps = findViewById(R.id.permission_status_get_installed_apps);
+        permissionStatusQueryAllPackages = findViewById(R.id.permission_status_query_all_packages);
     }
 
     private void registerLaunchers() {
@@ -113,6 +121,8 @@ public class SystemPermissionsActivity extends SubpageActivity {
         bindPermissionClick(permissionRowBatteryOptimization, SettingsPermissionHelper.Kind.BATTERY_OPTIMIZATION);
         bindPermissionClick(permissionRowUsageStats, SettingsPermissionHelper.Kind.USAGE_STATS_BLOCKING);
         bindPermissionClick(permissionRowOverlay, SettingsPermissionHelper.Kind.OVERLAY_BLOCKING);
+        bindPermissionClick(permissionRowGetInstalledApps, SettingsPermissionHelper.Kind.GET_INSTALLED_APPS);
+        bindPermissionClick(permissionRowQueryAllPackages, SettingsPermissionHelper.Kind.QUERY_ALL_PACKAGES);
     }
 
     private void bindPermissionClick(@Nullable View row, @NonNull SettingsPermissionHelper.Kind kind) {
@@ -149,6 +159,12 @@ public class SystemPermissionsActivity extends SubpageActivity {
                 state.permission(SettingsPermissionHelper.Kind.USAGE_STATS_BLOCKING));
         renderPermission(permissionRowOverlay, permissionStatusOverlay,
                 state.permission(SettingsPermissionHelper.Kind.OVERLAY_BLOCKING));
+        // 两个权限各自披露；页面只渲染系统授权状态，不触发应用屏蔽的列表扫描。
+        // Disclose each permission separately. This screen renders grants without scanning installed apps.
+        renderPermission(permissionRowGetInstalledApps, permissionStatusGetInstalledApps,
+                state.permission(SettingsPermissionHelper.Kind.GET_INSTALLED_APPS));
+        renderPermission(permissionRowQueryAllPackages, permissionStatusQueryAllPackages,
+                state.permission(SettingsPermissionHelper.Kind.QUERY_ALL_PACKAGES));
     }
 
     private void renderPermission(@Nullable View row,
@@ -161,17 +177,24 @@ public class SystemPermissionsActivity extends SubpageActivity {
         if (!data.visible) {
             return;
         }
-        if (data.granted) {
-            status.setText(R.string.settings_permission_status_granted);
-            status.setTextColor(ContextCompat.getColor(this, R.color.comp_alert_break));
-            row.setClickable(false);
-            row.setEnabled(false);
-        } else {
-            status.setText(R.string.settings_permission_status_denied);
-            status.setTextColor(ContextCompat.getColor(this, R.color.semantic_error));
-            row.setClickable(true);
-            row.setEnabled(true);
+        switch (data.status) {
+            case GRANTED:
+                status.setText(R.string.settings_permission_status_granted);
+                status.setTextColor(ContextCompat.getColor(this, R.color.comp_alert_break));
+                break;
+            case NOT_GRANTED:
+                status.setText(R.string.settings_permission_status_denied);
+                status.setTextColor(ContextCompat.getColor(this, R.color.semantic_error));
+                break;
+            case NOT_REQUIRED:
+                status.setText(R.string.settings_permission_status_not_required);
+                status.setTextColor(ContextCompat.getColor(this, R.color.text_secondary));
+                break;
         }
+        // 不从「未授权」推断可点击：安装时授予的权限可能没有用户授权入口。
+        // Do not infer clickability from a denial: install-time permissions may offer no user action.
+        row.setClickable(data.actionable);
+        row.setEnabled(data.actionable);
     }
 
     private void handleEffect(@Nullable SystemPermissionsEffect effect) {

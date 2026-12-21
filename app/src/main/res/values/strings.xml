@@ -24,7 +24,7 @@
     <!-- 首次启动隐私同意 -->
     <string name="privacy_consent_title">欢迎使用番茄计时器</string>
     <string name="privacy_consent_subtitle">完全离线运行，数据仅保存在您的设备上</string>
-    <string name="privacy_consent_summary">在开始使用前，请阅读并同意我们的隐私政策与用户服务协议。\n\n我们如何处理您的信息：\n· 本应用不联网，不会上传或共享任何数据\n· 计时、待办与统计等数据均存储在设备本地\n· 仅在您主动授权时使用通知、相机等系统权限\n· 应用屏蔽功能仅在您开启时读取已安装应用列表\n\n您可随时在“我的 → 关于”中查阅完整政策文本。</string>
+    <string name="privacy_consent_summary">在开始使用前，请阅读并同意我们的隐私政策与用户服务协议。\n\n我们如何处理您的信息：\n· 本应用不联网，不会上传或共享任何数据\n· 计时、待办与统计等数据均存储在设备本地\n· 仅在您主动授权时使用通知、相机等系统权限\n· 已安装应用列表仅在您配置或使用应用屏蔽功能时在本机读取，不作其他用途\n\n您可随时在“我的 → 关于”中查阅完整政策文本。</string>
     <string name="privacy_consent_link_separator">·</string>
     <string name="privacy_consent_accept">同意并继续</string>
     <string name="privacy_consent_decline">不同意并退出</string>
@@ -494,6 +494,9 @@
     <string name="timer_notification_paused">已暂停 · 超时将记为失败</string>
     <string name="settings_permission_status_granted">已授权</string>
     <string name="settings_permission_status_denied">未授权</string>
+    <!-- 权限在当前 Android 版本不适用时使用，不代表已授予。
+         Use when the permission does not apply on this Android version, not when it is granted. -->
+    <string name="settings_permission_status_not_required">无需授权</string>
     <string name="settings_permission_notification">通知</string>
     <string name="settings_permission_media_files">媒体与文件</string>
     <string name="settings_permission_music_audio">音乐与音频</string>
@@ -502,6 +505,8 @@
     <string name="settings_permission_battery_optimization">忽略电池优化（后台计时）</string>
     <string name="settings_permission_usage_stats">使用情况访问（应用屏蔽）</string>
     <string name="settings_permission_overlay">悬浮窗（应用屏蔽）</string>
+    <string name="settings_permission_get_installed_apps">读取已安装应用列表（厂商权限）\nGET_INSTALLED_APPS</string>
+    <string name="settings_permission_query_all_packages">查询所有应用（Android 权限）\nQUERY_ALL_PACKAGES</string>
     <string name="settings_permission_open_settings_failed">无法打开系统权限设置，请手动在系统设置中授权</string>
     <string name="settings_auto_start_after_break">休息结束后自动开始下一轮番茄</string>
     <string name="settings_auto_start_after_break_hint">开启后，短/长休息结束将自动进入下一轮专注计时</string>
@@ -1046,7 +1051,7 @@
 
     <!-- About -->
     <string name="about_link_separator"> · </string>
-    <string name="about_copyright_en">Copyright © 开发者. All Rights Reserved.</string>
+    <string name="about_copyright_en">Copyright © 2025-2026 Jack. All Rights Reserved.</string>
     <string name="about_copyright_zh">版权所有 侵权必究</string>
 
     <!-- Layout placeholders (design-time defaults, replaced at runtime) -->

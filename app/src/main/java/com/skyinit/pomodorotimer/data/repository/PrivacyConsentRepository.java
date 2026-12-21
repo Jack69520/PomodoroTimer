@@ -10,9 +10,11 @@ public final class PrivacyConsentRepository {
 
     private static final String PREFS_NAME = "privacy_consent_prefs";
     private static final String KEY_ACCEPTED = "privacy_consent_accepted";
-    /** 与 assets 中隐私政策版本号一致，政策重大变更时可递增以要求重新同意。 */
     private static final String KEY_POLICY_VERSION = "privacy_consent_policy_version";
-    /** 与应用内隐私政策/用户协议重大变更同步递增，触发重新同意。对应文案版本 1.1.0。 */
+    /**
+     * 这是重新同意的版本标记，不是法律文档展示的版本号。仅在重大变更需要重新同意时递增。
+     * This token tracks when renewed consent is required, not the version printed in the legal documents.
+     */
     public static final int CURRENT_POLICY_VERSION = 2;
 
     private static volatile PrivacyConsentRepository instance;

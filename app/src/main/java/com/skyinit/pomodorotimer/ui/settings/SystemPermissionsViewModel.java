@@ -10,6 +10,7 @@ import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.ViewModel;
 
+import com.skyinit.pomodorotimer.ui.settings.SystemPermissionsUiState.PermissionStatus;
 import com.skyinit.pomodorotimer.util.SettingsPermissionHelper;
 import com.skyinit.pomodorotimer.util.SingleLiveEvent;
 
@@ -116,8 +117,11 @@ public class SystemPermissionsViewModel extends ViewModel {
             return;
         }
         Context context = application;
-        if (!SettingsPermissionHelper.isApplicable(kind)
-                || SettingsPermissionHelper.isGranted(context, kind)) {
+        // 点击时复查系统状态，不沿用上次渲染的状态；仅供披露的条目不可进入授权流程。
+        // Recheck in case the system state changed since rendering; disclosure-only rows never start an authorization flow.
+        if (!SettingsPermissionHelper.isApplicable(context, kind)
+                || SettingsPermissionHelper.isGranted(context, kind)
+                || !SettingsPermissionHelper.canRequestPermission(context, kind)) {
             refresh();
             return;
         }
@@ -127,15 +131,9 @@ public class SystemPermissionsViewModel extends ViewModel {
         publishSnapshot(buildSnapshot(), true);
 
         // shouldShowRequestPermissionRationale 需要 Activity，直接进设置的判定交给 UI 层。
-        if (SettingsPermissionHelper.requiresSettingsIntent(kind)) {
-            effects.setValue(SystemPermissionsEffect.openPermissionSettings(kind));
-            return;
-        }
-
-        String permission = SettingsPermissionHelper.getRuntimePermission(kind);
+        String permission = SettingsPermissionHelper.getRuntimePermission(context, kind);
         if (permission == null) {
-            permissionRequestInFlight.set(false);
-            refresh();
+            effects.setValue(SystemPermissionsEffect.openPermissionSettings(kind));
             return;
         }
         // 勿在此处 markRequested：须等 UI 判定不会直达设置、真正 launch 系统授权框后再标记，
@@ -149,10 +147,19 @@ public class SystemPermissionsViewModel extends ViewModel {
         Context context = application;
         Map<SettingsPermissionHelper.Kind, SystemPermissionsUiState.PermissionRow> map =
                 new EnumMap<>(SettingsPermissionHelper.Kind.class);
+        // 先判断是否披露以及权限是否适用，再检查该项的系统授权；旧版 Android 不会因权限不适用而显示「已授权」。
+        // Resolve disclosure and applicability before checking each grant, so an inapplicable permission
+        // on older Android versions is never shown as granted.
         for (SettingsPermissionHelper.Kind kind : SettingsPermissionHelper.Kind.values()) {
-            boolean visible = SettingsPermissionHelper.isApplicable(kind);
-            boolean granted = visible && SettingsPermissionHelper.isGranted(context, kind);
-            map.put(kind, new SystemPermissionsUiState.PermissionRow(visible, granted, visible && !granted));
+            boolean visible = SettingsPermissionHelper.isApplicable(context, kind);
+            PermissionStatus status = PermissionStatus.NOT_REQUIRED;
+            if (visible && SettingsPermissionHelper.isAuthorizationRequired(kind)) {
+                status = SettingsPermissionHelper.isGranted(context, kind)
+                        ? PermissionStatus.GRANTED : PermissionStatus.NOT_GRANTED;
+            }
+            boolean actionable = status == PermissionStatus.NOT_GRANTED
+                    && SettingsPermissionHelper.canRequestPermission(context, kind);
+            map.put(kind, new SystemPermissionsUiState.PermissionRow(visible, status, actionable));
         }
         return new SystemPermissionsUiState(permissionRequestInFlight.get(), map);
     }

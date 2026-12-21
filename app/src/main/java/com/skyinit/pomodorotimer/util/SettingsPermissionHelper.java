@@ -39,13 +39,34 @@ public final class SettingsPermissionHelper {
         /** 应用屏蔽：使用情况访问 */
         USAGE_STATS_BLOCKING,
         /** 应用屏蔽：悬浮窗 */
-        OVERLAY_BLOCKING
+        OVERLAY_BLOCKING,
+        /** 厂商应用列表权限，仅用于应用屏蔽。 / OEM app-list permission, used only for app blocking. */
+        GET_INSTALLED_APPS,
+        /** Android 应用可见性权限，仅用于应用屏蔽。 / Android package visibility, used only for app blocking. */
+        QUERY_ALL_PACKAGES
     }
 
     private SettingsPermissionHelper() {
     }
 
-    /** 当前系统版本是否需要展示该项。 */
+    /**
+     * 厂商权限只在 PackageManager 能查到该权限定义时披露，不按品牌、清单声明或授权结果猜测。
+     * QUERY_ALL_PACKAGES 则始终披露，包括不需要它的 Android 版本。
+     * Disclose the OEM row only when PackageManager reports the permission definition; do not
+     * infer support from the brand, the app manifest, or the grant. Always disclose QUERY_ALL_PACKAGES,
+     * even on Android versions that do not require it.
+     */
+    public static boolean isApplicable(@NonNull Context context, @NonNull Kind kind) {
+        return kind == Kind.GET_INSTALLED_APPS
+                ? PermissionUtils.supportsGetInstalledAppsRuntimePermission(context)
+                : isApplicable(kind);
+    }
+
+    /**
+     * 仅供不依赖 ROM 权限定义的调用点（如铃声选择）；权限披露页须用带 Context 的版本。
+     * For callers that need only SDK-based rules (e.g. ringtone selection). The disclosure screen
+     * must use the overload that takes a Context.
+     */
     public static boolean isApplicable(@NonNull Kind kind) {
         switch (kind) {
             case NOTIFICATION:
@@ -64,14 +85,41 @@ public final class SettingsPermissionHelper {
                 return true;
             case USAGE_STATS_BLOCKING:
             case OVERLAY_BLOCKING:
+            case QUERY_ALL_PACKAGES:
                 return true;
             default:
                 return false;
         }
     }
 
+    /**
+     * 此处的「需授权」指该权限在当前版本上适用，不意味着用户必须手动授权。
+     * Android 11 以前没有 QUERY_ALL_PACKAGES；保留披露行但标为「无需授权」。
+     * “Required” here means the permission applies, not that the user must grant it manually.
+     * QUERY_ALL_PACKAGES did not exist before Android 11; keep the row and show “Not required.”
+     */
+    public static boolean isAuthorizationRequired(@NonNull Kind kind) {
+        return kind != Kind.QUERY_ALL_PACKAGES || Build.VERSION.SDK_INT >= Build.VERSION_CODES.R;
+    }
+
+    /**
+     * 权限已注册或未授予，都不代表可动态申请。仅当系统将应用列表权限定义为 dangerous 时，
+     * 才提供授权入口；标准 Android 的 QUERY_ALL_PACKAGES 通常在安装时授予。
+     * Registration or denial alone does not make an app-list permission requestable. Offer an
+     * action only if the system defines it as dangerous; standard Android grants QUERY_ALL_PACKAGES at install time.
+     */
+    public static boolean canRequestPermission(@NonNull Context context, @NonNull Kind kind) {
+        switch (kind) {
+            case GET_INSTALLED_APPS:
+            case QUERY_ALL_PACKAGES:
+                return getRuntimePermission(context, kind) != null;
+            default:
+                return true;
+        }
+    }
+
     public static boolean isGranted(@NonNull Context context, @NonNull Kind kind) {
-        if (!isApplicable(kind)) {
+        if (kind != Kind.GET_INSTALLED_APPS && !isApplicable(kind)) {
             return true;
         }
         switch (kind) {
@@ -93,14 +141,41 @@ public final class SettingsPermissionHelper {
                 return PermissionUtils.hasUsageStatsPermission(context);
             case OVERLAY_BLOCKING:
                 return PermissionUtils.hasOverlayPermission(context);
+            case GET_INSTALLED_APPS:
+                // 直接按 OEM 权限名检查；功能层 helper 对不支持的设备返回 true，含义是「不需要」，并非授权。
+                // Check the OEM grant directly. The feature helper returns true on unsupported devices to mean “not needed.”
+                return hasRuntimePermission(context, PermissionUtils.PERMISSION_GET_INSTALLED_APPS);
+            case QUERY_ALL_PACKAGES:
+                // 只读 Android 权限自身的系统授权，不参考 OEM 权限、功能合并结果或扫描到的列表。
+                // Read only the Android permission's own grant, never the OEM grant, combined feature gate, or scan result.
+                return isAuthorizationRequired(kind)
+                        && PermissionUtils.hasQueryAllPackagesPermission(context);
             default:
                 return false;
         }
     }
 
     /**
-     * 返回可直接 {@code requestPermissions} 的权限名；特殊权限返回 null，需走 {@link #openPermissionSettings}。
+     * 返回可传给 {@code requestPermissions} 的完整权限名。两个应用列表权限分别查系统保护级别，
+     * 不能用一个权限名申请另一个，也不能因清单已声明就假定可弹框。
+     * Return the full name to pass to {@code requestPermissions}. Probe each app-list permission's
+     * protection level independently; neither a manifest entry nor the other permission makes it requestable.
      */
+    @Nullable
+    public static String getRuntimePermission(@NonNull Context context, @NonNull Kind kind) {
+        switch (kind) {
+            case GET_INSTALLED_APPS:
+                return PermissionUtils.isRuntimePermission(context, PermissionUtils.PERMISSION_GET_INSTALLED_APPS)
+                        ? PermissionUtils.PERMISSION_GET_INSTALLED_APPS : null;
+            case QUERY_ALL_PACKAGES:
+                return isAuthorizationRequired(kind)
+                        && PermissionUtils.isRuntimePermission(context, Manifest.permission.QUERY_ALL_PACKAGES)
+                        ? Manifest.permission.QUERY_ALL_PACKAGES : null;
+            default:
+                return getRuntimePermission(kind);
+        }
+    }
+
     @Nullable
     public static String getRuntimePermission(@NonNull Kind kind) {
         if (!isApplicable(kind)) {
@@ -121,21 +196,6 @@ public final class SettingsPermissionHelper {
                 return Manifest.permission.CAMERA;
             default:
                 return null;
-        }
-    }
-
-    /** 是否只能通过系统设置页/专用 Intent 授权（无法弹出运行时权限对话框）。 */
-    public static boolean requiresSettingsIntent(@NonNull Kind kind) {
-        switch (kind) {
-            case EXACT_ALARM:
-            case BATTERY_OPTIMIZATION:
-            case USAGE_STATS_BLOCKING:
-            case OVERLAY_BLOCKING:
-                return true;
-            case NOTIFICATION:
-                return Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU;
-            default:
-                return getRuntimePermission(kind) == null;
         }
     }
 
@@ -237,10 +297,7 @@ public final class SettingsPermissionHelper {
     public static boolean shouldOpenSettingsDirectly(
             @NonNull Activity activity,
             @NonNull Kind kind) {
-        if (requiresSettingsIntent(kind)) {
-            return true;
-        }
-        String permission = getRuntimePermission(kind);
+        String permission = getRuntimePermission(activity, kind);
         if (permission == null) {
             return true;
         }
