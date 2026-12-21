@@ -37,9 +37,15 @@ public final class LockScreenPresenter {
 
     private static final String TAG = "LockScreenPresenter";
     private static final long PRESENT_DEBOUNCE_MS = 1500L;
+    /**
+     * 直接拉起锁屏页后等待其 resumed 的确认窗口。太短会在慢机上误降级（无害但多一条通知），
+     * 太长则被拦截时用户要多等。Window to confirm the direct start actually resumed the page.
+     */
+    static final long DIRECT_START_CONFIRM_MS = 1500L;
 
     private final Context appContext;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private final Runnable directStartWatchdog = this::onDirectStartUnconfirmed;
 
     private final AtomicBoolean suppressUntilUnlocked = new AtomicBoolean(false);
     private final AtomicBoolean presentInFlight = new AtomicBoolean(false);
@@ -64,6 +70,7 @@ public final class LockScreenPresenter {
         this.sessionEligible = LockScreenTimerGate.isSessionEligible(isRunning, isPaused);
         boolean eligibleNow = this.preferenceEnabled && this.sessionEligible;
         if (!eligibleNow) {
+            mainHandler.removeCallbacks(directStartWatchdog);
             cancelPresentNotification();
             suppressUntilUnlocked.set(false);
             wasEligible = false;
@@ -79,6 +86,7 @@ public final class LockScreenPresenter {
     @MainThread
     public void onNormalTimerUiResumed() {
         normalTimerUiResumed.set(true);
+        mainHandler.removeCallbacks(directStartWatchdog);
         presentInFlight.set(false);
         cancelPresentNotification();
     }
@@ -96,6 +104,8 @@ public final class LockScreenPresenter {
     @MainThread
     public void onLockScreenUiResumed() {
         lockScreenUiResumed.set(true);
+        // 直接拉起已被确认成功，撤销降级。Direct start confirmed: cancel the fallback.
+        mainHandler.removeCallbacks(directStartWatchdog);
         presentInFlight.set(false);
         cancelPresentNotification();
     }
@@ -110,6 +120,7 @@ public final class LockScreenPresenter {
     @MainThread
     public void onUserRequestedUnlock() {
         suppressUntilUnlocked.set(true);
+        mainHandler.removeCallbacks(directStartWatchdog);
         cancelPresentNotification();
         presentInFlight.set(false);
     }
@@ -138,6 +149,7 @@ public final class LockScreenPresenter {
     @MainThread
     public void onScreenOff() {
         screenOff.set(true);
+        mainHandler.removeCallbacks(directStartWatchdog);
         presentInFlight.set(false);
         cancelPresentNotification();
         // 不在此处 tryPresent（混合策略：灭屏不强唤醒）
@@ -199,10 +211,40 @@ public final class LockScreenPresenter {
 
         boolean started = tryStartActivityDirect();
         if (started) {
-            mainHandler.postDelayed(() -> presentInFlight.set(false), 2500L);
+            // 后台启动 Activity 被系统拦截（无可见窗口、无悬浮窗权限等）时，startActivity 通常
+            // 不抛异常，只是静默放弃。所以"没抛异常"不等于成功：必须等锁屏页真正 resumed
+            // （onLockScreenUiResumed）才算数，超时未确认就降级为全屏通知，否则用户什么也看不到。
+            // A blocked background activity start usually fails silently without an exception, so
+            // "no exception" is not success: wait for the lock-screen page to actually resume, and
+            // fall back to the full-screen-intent notification if it does not.
+            mainHandler.removeCallbacks(directStartWatchdog);
+            mainHandler.postDelayed(directStartWatchdog, DIRECT_START_CONFIRM_MS);
             return;
         }
+        fallBackToFullScreenIntent();
+    }
 
+    /**
+     * 直接拉起后在确认窗口内未见锁屏页 resumed：若仍满足展示条件则降级为全屏通知。
+     * 即使拉起只是慢、稍后才 resumed，也无害：页面为 singleTop + CLEAR_TOP，不会出现两个，
+     * 且 resumed 时会撤掉这条通知。
+     * <p>
+     * Direct start not confirmed in time: fall back to the full-screen intent if presenting is
+     * still wanted. A late resume is harmless (singleTop + CLEAR_TOP, and resuming cancels the
+     * notification).
+     */
+    @MainThread
+    private void onDirectStartUnconfirmed() {
+        if (isAnyTimerUiResumed() || !shouldPresent()) {
+            presentInFlight.set(false);
+            return;
+        }
+        AppLog.d(TAG, "Direct start not confirmed; falling back to full-screen intent");
+        fallBackToFullScreenIntent();
+    }
+
+    @MainThread
+    private void fallBackToFullScreenIntent() {
         // FSI 仅在屏已亮的路径作为降级；熄屏中 shouldPresent 已为 false，不会走到这里唤醒屏幕
         if (LockScreenTimerGate.canUseFullScreenIntent(appContext)
                 && LockScreenTimerGate.hasNotificationPermission(appContext)) {

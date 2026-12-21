@@ -18,6 +18,7 @@ import com.skyinit.pomodorotimer.data.repository.AccountManager;
 import com.skyinit.pomodorotimer.data.repository.ActiveSessionStore;
 import com.skyinit.pomodorotimer.data.repository.TimerStateRepository;
 import com.skyinit.pomodorotimer.domain.timer.RecoveryDecision;
+import com.skyinit.pomodorotimer.domain.timer.RecoveryResultCodes;
 import com.skyinit.pomodorotimer.domain.timer.SessionRecoveryPolicy;
 import com.skyinit.pomodorotimer.domain.timer.TimerSessionPolicy;
 import com.skyinit.pomodorotimer.service.TimerService;
@@ -132,9 +133,74 @@ public class SessionRecoveryViewModel extends AndroidViewModel {
             case ACK_DISCARD:
                 finishToIdle();
                 break;
+            case RECHECK_UNREAD:
+                recheckUnread();
+                break;
             default:
                 break;
         }
+    }
+
+    /**
+     * 仅用于非启动入口的宿主（计时页）：启动评估由主界面负责，本实例只处理未读结果。
+     * For hosts other than the launcher screen (timer page): startup evaluation belongs to the main
+     * screen; this instance only presents unread results.
+     */
+    public void markStartupHandledElsewhere() {
+        if (!evaluationInFlight && !awaitingService) {
+            terminalReached = true;
+        }
+    }
+
+    /**
+     * 宿主可见时检查未读结果：空闲则展示一次并立即消费，保证每个结果只展示一次（不会在之后
+     * 重新进入主界面时重复弹出）。调用方保证只在宿主 RESUMED 时触发。
+     * <p>
+     * 有活动快照时不处理：那是新会话或结算交接的过渡态，结果由 Service 与启动评估负责。
+     * <p>
+     * Check the unread result while the host is resumed: if idle, show it once and consume it
+     * right away, so it can never pop again later. Skipped while a snapshot is active (transition
+     * owned by the Service / startup evaluation).
+     */
+    private void recheckUnread() {
+        if (!terminalReached || evaluationInFlight || awaitingService) {
+            return;
+        }
+        SessionRecoveryUiState current = uiState.getValue();
+        if (current != null && current.phase == SessionRecoveryUiState.Phase.RESULT) {
+            return; // 已有结果弹窗在显示。A result dialog is already showing.
+        }
+        Application app = getApplication();
+        if (!isAppDataReady(app)) {
+            return;
+        }
+        String lastResult = ActiveSessionStore.peekLastResult(app);
+        if (lastResult == null || lastResult.isEmpty()) {
+            return;
+        }
+        if (ActiveSessionStore.hasActiveSession(app)) {
+            return;
+        }
+        long lastResultSessionId = ActiveSessionStore.peekLastResultSessionId(app);
+        RecoveryDecision decision = SessionRecoveryPolicy.decide(
+                accountManager.getCurrentUserId(),
+                lastResult,
+                lastResultSessionId,
+                false, "", false, false, false, 0L, 0L,
+                TimerSessionPolicy.DEFAULT_PAUSE_TIMEOUT_MS,
+                0L);
+        // 无论是否展示都消费：访客/无法识别的码不应残留到之后再被误判。
+        // Consume in every case: guest/unknown codes must not linger.
+        ActiveSessionStore.consumeLastResult(app);
+        if (decision.kind != RecoveryDecision.Kind.SHOW_RESULT) {
+            return;
+        }
+        setState(new SessionRecoveryUiState(
+                SessionRecoveryUiState.Phase.RESULT,
+                decision.resultKind,
+                decision.sessionId,
+                true));
+        emitEffect(SessionRecoveryEffect.SHOW_RESULT_DIALOG);
     }
 
     private void evaluate(boolean fromRetry) {
@@ -198,6 +264,15 @@ public class SessionRecoveryViewModel extends AndroidViewModel {
 
         switch (decision.kind) {
             case DISCARD_FOREIGN_OR_GUEST:
+                if (!isAppDataReady(app)) {
+                    // 防御：账户未完成冷启动恢复时 activeUserId 为 null 并不代表访客，绝不能据此删除快照。
+                    // 正常流程中本 VM 只在初始化完成后绑定（MainActivity.setupMainContent），不会走到这里。
+                    // Defensive: before the account is restored a null user does not mean guest;
+                    // never delete on that basis. Normally this VM is bound only after init.
+                    evaluationInFlight = false;
+                    setState(SessionRecoveryUiState.idle());
+                    break;
+                }
                 ActiveSessionStore.clear(app);
                 ActiveSessionStore.consumeLastResult(app);
                 evaluationInFlight = false;
@@ -422,28 +497,18 @@ public class SessionRecoveryViewModel extends AndroidViewModel {
         }
     }
 
+    private static boolean isAppDataReady(Application app) {
+        return !(app instanceof App) || ((App) app).isUserDataInitialized();
+    }
+
     private static boolean isActiveTimerState(@Nullable TimerUiState state) {
         return state != null
                 && (state.running || state.paused || state.awaitingPostBreakChoice);
     }
 
     private static RecoveryDecision.ResultKind mapResult(String result) {
-        if (ActiveSessionStore.RESULT_BREAK_STARTED.equals(result)) {
-            return RecoveryDecision.ResultKind.BREAK_STARTED;
-        }
-        if (ActiveSessionStore.RESULT_COMPLETED.equals(result)) {
-            return RecoveryDecision.ResultKind.COMPLETED;
-        }
-        if (ActiveSessionStore.RESULT_FAILED_TIMEOUT.equals(result)) {
-            return RecoveryDecision.ResultKind.FAILED_TIMEOUT;
-        }
-        if (ActiveSessionStore.RESULT_EARLY_ENDED.equals(result)) {
-            return RecoveryDecision.ResultKind.EARLY_ENDED;
-        }
-        if (ActiveSessionStore.RESULT_DISCARDED_SHORT.equals(result)) {
-            return RecoveryDecision.ResultKind.DISCARDED_SHORT;
-        }
-        return RecoveryDecision.ResultKind.NONE;
+        // 与冷启动策略共用同一映射。Same mapping as the cold-start policy.
+        return RecoveryResultCodes.toKind(result);
     }
 
     @Override

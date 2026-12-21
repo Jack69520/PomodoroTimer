@@ -8,7 +8,6 @@ import androidx.annotation.Nullable;
 
 import com.skyinit.pomodorotimer.AppDatabase;
 import com.skyinit.pomodorotimer.data.dao.PomodoroSessionDao;
-import com.skyinit.pomodorotimer.data.dao.SessionAppBlockRecordDao;
 import com.skyinit.pomodorotimer.data.entity.PomodoroSession;
 import com.skyinit.pomodorotimer.ui.statistics.CategoryStats;
 import com.skyinit.pomodorotimer.ui.statistics.DailyStats;
@@ -39,7 +38,6 @@ public class StatisticsRepository {
     private static final int MAX_NOTES_LENGTH = 200;
 
     private final PomodoroSessionDao sessionDao;
-    private final SessionAppBlockRecordDao blockRecordDao;
     private final AccountManager accountManager;
     private final Context appContext;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -48,186 +46,7 @@ public class StatisticsRepository {
         appContext = context.getApplicationContext();
         AppDatabase database = AppDatabase.getDatabase(appContext);
         sessionDao = database.pomodoroSessionDao();
-        blockRecordDao = database.sessionAppBlockRecordDao();
         this.accountManager = accountManager;
-    }
-
-    public void recordSession(String userId, long startTime, long duration,
-                              int taskId, String category, String tags) {
-        long endTime = Math.max(System.currentTimeMillis(), startTime);
-        recordSession(userId, startTime, duration, taskId, -1, category, tags,
-                0, null, false, null, endTime, 0L, 0L);
-    }
-
-    public void recordSession(String userId, long startTime, long duration,
-                              int taskId, String category, String tags,
-                              int pauseCount, List<String> pauseReasonList,
-                              boolean earlyEnd, String notes) {
-        long endTime = Math.max(System.currentTimeMillis(), startTime);
-        recordSession(userId, startTime, duration, taskId, -1, category, tags,
-                pauseCount, pauseReasonList, earlyEnd, notes, endTime, 0L, 0L);
-    }
-
-    /**
-     * @param duration          有效专注毫秒（不含暂停）
-     * @param endTime           真实墙钟结束
-     * @param pausedDurationMs  累计暂停毫秒
-     * @param plannedDurationMs 开局计划时长
-     */
-    public void recordSession(String userId, long startTime, long duration,
-                              int taskId, int subTaskId, String category, String tags,
-                              int pauseCount, List<String> pauseReasonList,
-                              boolean earlyEnd, String notes,
-                              long endTime, long pausedDurationMs, long plannedDurationMs) {
-        final long safeDuration = Math.max(0L, duration);
-        final long safeEnd = Math.max(endTime, startTime);
-        final long safePaused = Math.max(0L, pausedDurationMs);
-        final long safePlanned = Math.max(0L, plannedDurationMs);
-        AppExecutors.getInstance().diskIo(() -> {
-            try {
-                deletePauseSnapshotsSync(userId, startTime);
-                PomodoroSession session = new PomodoroSession();
-                session.userId = userId;
-                session.startTime = startTime;
-                session.endTime = safeEnd;
-                session.duration = safeDuration;
-                session.completed = true;
-                session.taskId = taskId;
-                session.subTaskId = subTaskId;
-                session.category = category;
-                session.tags = tags;
-                session.pauseCount = Math.max(0, pauseCount);
-                session.pauseReasons = SessionPauseUtils.encodeReasons(pauseReasonList);
-                session.pauseReason = session.pauseReasons != null && pauseReasonList != null && !pauseReasonList.isEmpty()
-                        ? pauseReasonList.get(pauseReasonList.size() - 1)
-                        : null;
-                session.earlyEnd = earlyEnd;
-                session.countedInFocusDuration = true;
-                session.notes = notes;
-                session.blockEventCount = resolveBlockEventCount(userId, startTime);
-                session.pausedDurationMs = safePaused;
-                session.plannedDurationMs = safePlanned;
-                sessionDao.insert(session);
-            } catch (Exception e) {
-                AppLog.e("StatisticsRepository", "Failed to record session", e);
-            }
-        });
-    }
-
-    /**
-     * 提前结束：计入专注时长，不计入完成番茄。
-     */
-    public void recordEarlyEndedSession(String userId, long startTime, long duration,
-                                        int taskId, int subTaskId, String category, String tags,
-                                        int pauseCount, List<String> pauseReasonList,
-                                        String notes,
-                                        long endTime, long pausedDurationMs, long plannedDurationMs) {
-        recordIncompleteSession(userId, startTime, duration, null, taskId, subTaskId, category, tags,
-                pauseCount, pauseReasonList, notes, endTime, pausedDurationMs, plannedDurationMs,
-                true, true);
-    }
-
-    private int resolveBlockEventCount(String userId, long sessionStartTime) {
-        if (userId == null || userId.isEmpty() || sessionStartTime <= 0L) {
-            return 0;
-        }
-        return blockRecordDao.getCountBySession(userId, sessionStartTime);
-    }
-
-    /**
-     * 记录终态失败会话（如暂停超时），暂停过程中不落库。
-     *
-     * @param duration          有效专注毫秒（不含暂停）
-     * @param endTime           真实墙钟结束
-     * @param pausedDurationMs  累计暂停毫秒
-     * @param plannedDurationMs 开局计划时长
-     */
-    public void recordFailedSession(String userId, long startTime, long duration,
-                                    String pauseReason, int taskId, String category,
-                                    int pauseCount, List<String> pauseReasonList,
-                                    String notes,
-                                    long endTime, long pausedDurationMs, long plannedDurationMs) {
-        recordFailedSession(userId, startTime, duration, pauseReason, taskId, category,
-                pauseCount, pauseReasonList, notes, endTime, pausedDurationMs, plannedDurationMs,
-                true);
-    }
-
-    /**
-     * @param countedInFocusDuration 是否计入专注时长（严格模式下超时留痕可为 false）
-     */
-    public void recordFailedSession(String userId, long startTime, long duration,
-                                    String pauseReason, int taskId, String category,
-                                    int pauseCount, List<String> pauseReasonList,
-                                    String notes,
-                                    long endTime, long pausedDurationMs, long plannedDurationMs,
-                                    boolean countedInFocusDuration) {
-        recordIncompleteSession(userId, startTime, duration, pauseReason, taskId, -1, category, null,
-                pauseCount, pauseReasonList, notes, endTime, pausedDurationMs, plannedDurationMs,
-                true, countedInFocusDuration);
-    }
-
-    private void recordIncompleteSession(String userId, long startTime, long duration,
-                                         String pauseReason, int taskId, int subTaskId,
-                                         String category, String tags,
-                                         int pauseCount, List<String> pauseReasonList,
-                                         String notes,
-                                         long endTime, long pausedDurationMs, long plannedDurationMs,
-                                         boolean earlyEnd, boolean countedInFocusDuration) {
-        final long safeDuration = Math.max(0L, duration);
-        final long safeEnd = Math.max(endTime, startTime);
-        final long safePaused = Math.max(0L, pausedDurationMs);
-        final long safePlanned = Math.max(0L, plannedDurationMs);
-        final int safeSubTaskId = subTaskId;
-        AppExecutors.getInstance().diskIo(() -> {
-            try {
-                deletePauseSnapshotsSync(userId, startTime);
-                PomodoroSession session = new PomodoroSession();
-                session.userId = userId;
-                session.startTime = startTime;
-                session.endTime = safeEnd;
-                session.duration = safeDuration;
-                session.completed = false;
-                session.pauseReason = pauseReason;
-                session.pauseCount = Math.max(0, pauseCount);
-                session.pauseReasons = SessionPauseUtils.encodeReasons(pauseReasonList);
-                if (session.pauseReasons == null && pauseReason != null) {
-                    session.pauseReasons = pauseReason;
-                }
-                session.earlyEnd = earlyEnd;
-                session.countedInFocusDuration = countedInFocusDuration;
-                session.notes = notes;
-                session.blockEventCount = resolveBlockEventCount(userId, startTime);
-                session.taskId = taskId;
-                session.subTaskId = safeSubTaskId;
-                session.category = category;
-                session.tags = tags;
-                session.pausedDurationMs = safePaused;
-                session.plannedDurationMs = safePlanned;
-                sessionDao.insert(session);
-            } catch (Exception e) {
-                AppLog.e("StatisticsRepository", "Failed to record incomplete session", e);
-            }
-        });
-    }
-
-    /** 恢复或完成前清理同一轮专注的暂停快照。 */
-    public void deletePauseSnapshotsForSession(String userId, long startTime) {
-        if (userId == null || userId.isEmpty() || startTime <= 0L) {
-            return;
-        }
-        AppExecutors.getInstance().diskIo(() -> {
-            try {
-                sessionDao.deleteIncompleteSessionsByStartTime(userId, startTime);
-            } catch (Exception e) {
-                AppLog.e("StatisticsRepository", "Failed to delete pause snapshots", e);
-            }
-        });
-    }
-
-    private void deletePauseSnapshotsSync(String userId, long startTime) {
-        if (userId != null && !userId.isEmpty() && startTime > 0L) {
-            sessionDao.deleteIncompleteSessionsByStartTime(userId, startTime);
-        }
     }
 
     public void updateSessionNotes(int sessionId, String notes, Runnable onComplete) {

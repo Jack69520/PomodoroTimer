@@ -33,8 +33,6 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 
-import android.content.BroadcastReceiver;
-import android.content.IntentFilter;
 import android.content.ServiceConnection;
 import android.graphics.Color;
 
@@ -54,17 +52,6 @@ public class TimerActivity extends AppCompatActivity implements PauseReasonDialo
     private TimerViewModel viewModel;
     private boolean isBound = false;
     private int defaultHintColor = Color.WHITE;
-
-    private final BroadcastReceiver endReceiver = new BroadcastReceiver() {
-        @Override
-        public void onReceive(Context context, Intent intent) {
-            if (TimerService.ACTION_ACTIVITY_ENDED_BROADCAST.equals(intent.getAction())) {
-                Toast.makeText(TimerActivity.this,
-                        getString(R.string.timer_toast_activity_ended), Toast.LENGTH_SHORT).show();
-                navigateHome();
-            }
-        }
-    };
 
     private void applyTimerWindowInsets() {
         View content = findViewById(R.id.timer_content);
@@ -151,11 +138,11 @@ public class TimerActivity extends AppCompatActivity implements PauseReasonDialo
             }
         });
 
-        IntentFilter filter = new IntentFilter(TimerService.ACTION_ACTIVITY_ENDED_BROADCAST);
-        ContextCompat.registerReceiver(this, endReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED);
-
         primaryButton.setOnClickListener(v -> viewModel.dispatch(TimerIntent.primaryClicked()));
         secondaryButton.setOnClickListener(v -> viewModel.dispatch(TimerIntent.secondaryClicked()));
+        // 本页可见时直接展示并消费未读结算结果（如正看着本页时暂停超时），避免之后在主界面重复弹出。
+        // Present unread results while this page is visible, so they never pop again on the main screen.
+        com.skyinit.pomodorotimer.ui.home.recovery.SessionRecoveryController.bindUnreadOnly(this);
     }
 
     @Override
@@ -179,11 +166,6 @@ public class TimerActivity extends AppCompatActivity implements PauseReasonDialo
     @Override
     protected void onDestroy() {
         super.onDestroy();
-        try {
-            unregisterReceiver(endReceiver);
-        } catch (Exception e) {
-            AppLog.w("TimerActivity", "Receiver already unregistered", e);
-        }
         if (bgImageView != null) {
             TimerBackgroundHelper.recycle(bgImageView);
             bgImageView = null;

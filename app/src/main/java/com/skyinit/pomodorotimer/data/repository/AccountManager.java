@@ -392,6 +392,16 @@ public class AccountManager {
                     return;
                 }
 
+                // 该用户的历史记录已随事务删除，其待写结算记录也必须删除，否则会被无限重放
+                // （重放端也会以 USER_MISSING 丢弃，这里是提前清理）。在 diskIo 上与重放串行。
+                // The user's rows are gone; drop their pending settlements too (replay would also
+                // drop them as USER_MISSING). Runs on diskIo, serialised with replay.
+                int droppedPending = ActiveSessionStore.removePendingSettlementsForUser(context, userId);
+                if (droppedPending > 0) {
+                    AppLog.i("AccountManager", "Dropped " + droppedPending
+                            + " pending settlement(s) of deleted account");
+                }
+
                 passwordRepository.clearStoredSalt(context, userId);
                 AvatarStorage.getInstance().deleteForUser(context, userId);
                 clearSessionOnDisk(true);

@@ -14,7 +14,7 @@ public final class SessionRecoveryPolicy {
 
     /**
      * @param activeUserId         当前登录用户；Guest 时为 null/空
-     * @param lastResult           已结算结果字符串（completed / failed_timeout / break_started）；空表示无
+     * @param lastResult           未读结算结果码（见 RecoveryResultCodes）；空表示无
      * @param lastResultSessionId  结果对应会话 id
      * @param hasActiveCheckpoint  是否存在进行中快照
      * @param checkpointUserId     快照归属用户
@@ -79,27 +79,14 @@ public final class SessionRecoveryPolicy {
             return RecoveryDecision.settleThenResult(sessionId);
         }
 
-        // 无有效 active：仅「错过事件」时展示未读结算结果
+        // 无有效 active：仅「错过事件」时展示未读结算结果（映射与弹窗白名单见 RecoveryResultCodes）
         if (hasResult) {
-            RecoveryDecision.ResultKind resultKind = mapResult(lastResult);
-            if (resultKind != RecoveryDecision.ResultKind.NONE) {
+            RecoveryDecision.ResultKind resultKind = RecoveryResultCodes.toKind(lastResult);
+            if (RecoveryResultCodes.isPresentable(resultKind)) {
                 return RecoveryDecision.showResult(resultKind, lastResultSessionId);
             }
         }
 
         return RecoveryDecision.none();
-    }
-
-    private static RecoveryDecision.ResultKind mapResult(String lastResult) {
-        if ("completed".equals(lastResult)) {
-            return RecoveryDecision.ResultKind.COMPLETED;
-        }
-        if ("failed_timeout".equals(lastResult)) {
-            return RecoveryDecision.ResultKind.FAILED_TIMEOUT;
-        }
-        if ("break_started".equals(lastResult)) {
-            return RecoveryDecision.ResultKind.BREAK_STARTED;
-        }
-        return RecoveryDecision.ResultKind.NONE;
     }
 }

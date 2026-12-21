@@ -10,6 +10,8 @@ import com.skyinit.pomodorotimer.data.repository.DataBackupRepositoryImpl;
 import com.skyinit.pomodorotimer.data.repository.DevLabRepository;
 import com.skyinit.pomodorotimer.data.repository.SessionBlockRecordRepository;
 import com.skyinit.pomodorotimer.data.repository.SessionRepository;
+import com.skyinit.pomodorotimer.data.repository.SessionSettlementCoordinator;
+import com.skyinit.pomodorotimer.data.repository.SessionSettlementRepository;
 import com.skyinit.pomodorotimer.data.repository.SettingsManager;
 import com.skyinit.pomodorotimer.data.repository.StatisticsRepository;
 import com.skyinit.pomodorotimer.data.repository.TimerSettingsRepository;
@@ -43,6 +45,8 @@ public final class AppContainer {
     private final DataBackupRepository dataBackupRepository;
     private final BlockedAppRepository blockedAppRepository;
     private final SessionBlockRecordRepository sessionBlockRecordRepository;
+    private final SessionSettlementRepository sessionSettlementRepository;
+    private final SessionSettlementCoordinator sessionSettlementCoordinator;
     private final DevLabRepository devLabRepository;
     private final ViewModelFactory viewModelFactory;
 
@@ -75,6 +79,9 @@ public final class AppContainer {
         sessionBlockRecordRepository = new SessionBlockRecordRepository(
                 database.sessionAppBlockRecordDao()
         );
+        sessionSettlementRepository = new SessionSettlementRepository(database);
+        sessionSettlementCoordinator = new SessionSettlementCoordinator(
+                appContext, sessionSettlementRepository);
         devLabRepository = new DevLabRepository(appContext);
         viewModelFactory = new ViewModelFactory(this);
     }
@@ -162,6 +169,16 @@ public final class AppContainer {
 
     public SessionBlockRecordRepository getSessionBlockRecordRepository() {
         return sessionBlockRecordRepository;
+    }
+
+    /** 学习会话结算的唯一写库入口（经协调器调用）。Single DB write path for settlements. */
+    public SessionSettlementRepository getSessionSettlementRepository() {
+        return sessionSettlementRepository;
+    }
+
+    /** 结算交接/投递/重放协调器。Settlement handoff/delivery/replay coordinator. */
+    public SessionSettlementCoordinator getSessionSettlementCoordinator() {
+        return sessionSettlementCoordinator;
     }
 
     public DevLabRepository getDevLabRepository() {

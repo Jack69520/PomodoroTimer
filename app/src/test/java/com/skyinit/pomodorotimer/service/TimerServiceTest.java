@@ -15,7 +15,9 @@ import com.skyinit.pomodorotimer.data.model.TimerUiState;
 import com.skyinit.pomodorotimer.data.repository.AccountManager;
 import com.skyinit.pomodorotimer.data.repository.ActiveSessionStore;
 import com.skyinit.pomodorotimer.data.repository.FocusDndStore;
+import com.skyinit.pomodorotimer.data.repository.SessionSettlementCoordinator;
 import com.skyinit.pomodorotimer.data.repository.UserPomodoroSettingsRepository;
+import com.skyinit.pomodorotimer.testutil.CommitUnconfirmedContext;
 import com.skyinit.pomodorotimer.util.AppExecutors;
 
 import org.robolectric.shadows.ShadowSystemClock;
@@ -172,8 +174,12 @@ public class TimerServiceTest {
         assertTrue("Checkpoint must survive onDestroy", ActiveSessionStore.hasActiveSession(context));
     }
 
+    /**
+     * D1：Service 不删除他人快照（清理由用户可见的恢复流程负责），也不得恢复/结算它。
+     * D1: the service neither deletes nor restores/settles a foreign snapshot.
+     */
     @Test
-    public void evaluateCheckpoint_guestDiscardsForeignSnapshot() {
+    public void evaluateCheckpoint_foreignSnapshot_isKeptAndNotRestored() {
         ActiveSessionStore.save(
                 context,
                 "foreignUser",
@@ -204,7 +210,9 @@ public class TimerServiceTest {
 
         assertFalse(service.isRunning());
         assertFalse(service.isPaused());
-        assertFalse(ActiveSessionStore.hasActiveSession(context));
+        ActiveSessionStore.Checkpoint kept = ActiveSessionStore.load(context);
+        assertTrue("foreign snapshot must be kept", kept != null);
+        assertEquals("foreignUser", kept.userId);
     }
 
     @Test
@@ -598,8 +606,16 @@ public class TimerServiceTest {
         assertTrue(session.earlyEnd);
         assertTrue(session.countedInFocusDuration);
         assertTrue(session.duration >= 60_000L);
-        assertEquals(ActiveSessionStore.RESULT_EARLY_ENDED,
-                ActiveSessionStore.peekLastResult(context));
+        assertNoUnreadResult();
+    }
+
+    /**
+     * 用户主动重置不留未读结算（用户结束/重置与未读结算通知解耦，结果码由 UI 层本地计算）。
+     * A user reset leaves no unread result (decoupled; the UI computes it locally).
+     */
+    private void assertNoUnreadResult() {
+        String result = ActiveSessionStore.peekLastResult(context);
+        assertTrue("unexpected unread result: " + result, result == null || result.isEmpty());
     }
 
     @Test
@@ -617,8 +633,7 @@ public class TimerServiceTest {
         ShadowLooper.idleMainLooper();
         drainDiskIo();
         assertEquals(before, countSessionsForActiveUser());
-        assertEquals(ActiveSessionStore.RESULT_DISCARDED_SHORT,
-                ActiveSessionStore.peekLastResult(context));
+        assertNoUnreadResult();
     }
 
     @Test
@@ -635,8 +650,7 @@ public class TimerServiceTest {
         ShadowLooper.idleMainLooper();
         drainDiskIo();
         assertEquals(before, countSessionsForActiveUser());
-        assertEquals(ActiveSessionStore.RESULT_DISCARDED_STRICT,
-                ActiveSessionStore.peekLastResult(context));
+        assertNoUnreadResult();
     }
 
     @Test
@@ -653,6 +667,160 @@ public class TimerServiceTest {
         ShadowLooper.idleMainLooper();
         drainDiskIo();
         assertEquals(before, countSessionsForActiveUser());
+    }
+
+    /**
+     * 交接 commit 未确认（真实语义：内存已改、返回 false）时，当前进程仍看到旧学习快照、看不到待写记录
+     * 和"已进入休息"结果，不进入休息、不写记录；恢复正常后由 tick 自动重试，只结算一次并进入休息。
+     * An unconfirmed handoff (memory applied, commit false) leaves the old study checkpoint visible,
+     * exposes neither the pending record nor the BREAK_STARTED result, starts no break and writes
+     * nothing; once storage recovers the tick retries and settles exactly once.
+     */
+    @Test
+    public void handoffCommitFails_keepsStudySnapshot_noBreak_thenRetrySettlesOnce() throws Exception {
+        waitForPomodoroSettingsCache();
+        Intent start = serviceIntent(TimerService.ACTION_START);
+        start.putExtra(TimerService.EXTRA_STUDY_DURATION_MS, 60_000L);
+        service.onStartCommand(start, 0, 1);
+        int before = countSessionsForActiveUser();
+
+        CommitUnconfirmedContext unconfirmed = new CommitUnconfirmedContext(context);
+        SessionSettlementCoordinator real = swapCoordinator(new SessionSettlementCoordinator(
+                unconfirmed, AppContainer.getInstance(context).getSessionSettlementRepository()));
+        forceTimerExpired(service);
+        Intent alarm = serviceIntent(TimerService.ACTION_SESSION_COMPLETE);
+        alarm.putExtra(TimerAlarmScheduler.EXTRA_GENERATION, -1);
+        service.onStartCommand(alarm, 0, 2);
+        drainDiskIo();
+
+        assertTrue("handoff went through the double", unconfirmed.unconfirmedCommitCount() > 0);
+        assertEquals("must not enter break", 0, service.getSessionType());
+        ActiveSessionStore.Checkpoint cp = ActiveSessionStore.load(context);
+        assertTrue("old study snapshot must remain", cp != null && cp.sessionType == 0);
+        assertTrue(ActiveSessionStore.loadPendingSettlements(context).isEmpty());
+        assertNoUnreadResult();
+        assertEquals(before, countSessionsForActiveUser());
+
+        swapCoordinator(real);
+        ShadowSystemClock.advanceBy(6, TimeUnit.SECONDS);
+        ShadowLooper.idleMainLooper();
+        drainDiskIo();
+
+        assertTrue(service.isRunning());
+        assertEquals("break started after successful retry", 1, service.getSessionType());
+        assertEquals(before + 1, countSessionsForActiveUser());
+        assertTrue(latestSessionForActiveUser().completed);
+        assertTrue("pending cleared after DB write",
+                ActiveSessionStore.loadPendingSettlements(context).isEmpty());
+    }
+
+    /**
+     * 用户结束时交接未确认：放弃本次重置、会话继续，且不得残留"提前结束"待写记录——否则它可能随之后
+     * 任意一次成功写盘落盘，进程死后被补写，导致这轮之后的真实结果被判为已结算。
+     * Unconfirmed handoff on user stop: the reset is aborted and NO early-end pending record may
+     * linger (it could be flushed by a later write and replayed after death, shadowing the real
+     * outcome of this round).
+     */
+    @Test
+    public void resetHandoffUnconfirmed_sessionContinues_noPhantomPending() throws Exception {
+        waitForPomodoroSettingsCache();
+        setStrictPomodoro(false);
+        Intent start = serviceIntent(TimerService.ACTION_START);
+        start.putExtra(TimerService.EXTRA_STUDY_DURATION_MS, 10 * 60_000L);
+        service.onStartCommand(start, 0, 1);
+        ShadowSystemClock.advanceBy(90, TimeUnit.SECONDS);
+        ShadowLooper.idleMainLooper();
+        int before = countSessionsForActiveUser();
+
+        SessionSettlementCoordinator real = swapCoordinator(new SessionSettlementCoordinator(
+                new CommitUnconfirmedContext(context),
+                AppContainer.getInstance(context).getSessionSettlementRepository()));
+        deliver(TimerService.ACTION_RESET);
+        ShadowLooper.idleMainLooper();
+        drainDiskIo();
+
+        assertTrue("reset aborted, session continues", service.isRunning());
+        assertTrue(ActiveSessionStore.hasActiveSession(context));
+        assertTrue("no phantom pending record", ActiveSessionStore.loadPendingSettlements(context).isEmpty());
+        assertNoUnreadResult();
+        assertEquals(before, countSessionsForActiveUser());
+
+        swapCoordinator(real);
+        deliver(TimerService.ACTION_RESET);
+        ShadowLooper.idleMainLooper();
+        drainDiskIo();
+        assertFalse(service.isRunning());
+        assertEquals(before + 1, countSessionsForActiveUser());
+        assertTrue(latestSessionForActiveUser().earlyEnd);
+    }
+
+    /**
+     * 暂停超时交接未确认：保持暂停、快照仍在、不出现未读结果（否则界面会先弹一次，重试成功再弹一次）；
+     * 重试成功后结果只写入一次。
+     * Unconfirmed handoff on pause timeout: stay paused, keep the checkpoint, expose no result
+     * (otherwise the UI would show it once now and again after the retry); the retry writes it once.
+     */
+    @Test
+    public void pauseTimeoutHandoffUnconfirmed_staysPaused_noResult_thenRetryOnce() throws Exception {
+        waitForPomodoroSettingsCache();
+        setStrictPomodoro(false);
+        Intent start = serviceIntent(TimerService.ACTION_START);
+        start.putExtra(TimerService.EXTRA_STUDY_DURATION_MS, 120_000L);
+        service.onStartCommand(start, 0, 1);
+        ShadowSystemClock.advanceBy(20, TimeUnit.SECONDS);
+        ShadowLooper.idleMainLooper();
+        deliver(TimerService.ACTION_PAUSE);
+        assertTrue(service.isPaused());
+
+        SessionSettlementCoordinator real = swapCoordinator(new SessionSettlementCoordinator(
+                new CommitUnconfirmedContext(context),
+                AppContainer.getInstance(context).getSessionSettlementRepository()));
+        ShadowSystemClock.advanceBy(5, TimeUnit.MINUTES);
+        deliver(TimerService.ACTION_PAUSE_TIMEOUT);
+        ShadowLooper.idleMainLooper();
+
+        assertTrue("still paused after unconfirmed handoff", service.isPaused());
+        ActiveSessionStore.Checkpoint cp = ActiveSessionStore.load(context);
+        assertTrue("paused checkpoint must remain", cp != null && cp.paused);
+        assertNoUnreadResult();
+
+        swapCoordinator(real);
+        ShadowSystemClock.advanceBy(6, TimeUnit.SECONDS);
+        ShadowLooper.idleMainLooper();
+        drainDiskIo();
+
+        assertFalse(service.isPaused());
+        assertFalse(ActiveSessionStore.hasActiveSession(context));
+        assertEquals(ActiveSessionStore.RESULT_DISCARDED_SHORT, ActiveSessionStore.peekLastResult(context));
+    }
+
+    /** 结算写库成功后待写记录被删除；Service 销毁不影响 diskIo 上的写入。 */
+    @Test
+    public void completion_writesThroughPending_andClearsIt_evenIfServiceDestroyed() throws Exception {
+        waitForPomodoroSettingsCache();
+        Intent start = serviceIntent(TimerService.ACTION_START);
+        start.putExtra(TimerService.EXTRA_STUDY_DURATION_MS, 60_000L);
+        service.onStartCommand(start, 0, 1);
+        int before = countSessionsForActiveUser();
+
+        forceTimerExpired(service);
+        Intent alarm = serviceIntent(TimerService.ACTION_SESSION_COMPLETE);
+        alarm.putExtra(TimerAlarmScheduler.EXTRA_GENERATION, -1);
+        service.onStartCommand(alarm, 0, 2);
+        service.onDestroy(); // 写库任务已投递到 diskIo，与 Service 生命周期无关
+        drainDiskIo();
+
+        assertEquals(before + 1, countSessionsForActiveUser());
+        assertTrue(ActiveSessionStore.loadPendingSettlements(context).isEmpty());
+    }
+
+    private SessionSettlementCoordinator swapCoordinator(SessionSettlementCoordinator replacement)
+            throws Exception {
+        Field field = TimerService.class.getDeclaredField("settlementCoordinator");
+        field.setAccessible(true);
+        SessionSettlementCoordinator previous = (SessionSettlementCoordinator) field.get(service);
+        field.set(service, replacement);
+        return previous;
     }
 
     private void setStrictPomodoro(boolean enabled) {

@@ -49,6 +49,38 @@ public final class SessionClock {
         return Math.max(0L, remainingAtSaveMs - elapsedWall);
     }
 
+    /** 运行中剩余与"保存时剩余"比较的容差（毫秒）。Tolerance when comparing with the saved remaining. */
+    public static final long RUNNING_REMAINING_TOLERANCE_MS = 5_000L;
+
+    /**
+     * 运行态剩余的上界校正：倒计时只会减少，解析结果不可能显著大于保存时的剩余。
+     * <p>
+     * Upper-bound guard for a running countdown: remaining can only shrink, so a resolved value
+     * noticeably larger than the remaining at save time proves the elapsed-realtime base is
+     * invalid (device rebooted while uptime was short, which {@link #shouldPreferWallClock}
+     * cannot detect). In that case fall back to "saved remaining minus wall time since save".
+     * <p>
+     * 例 / Example: 开机 2 小时时保存（终点 elapsed = 2h25m），重启后 elapsed = 1 分钟，
+     * 旧逻辑会得出剩余 2h24m；本方法回退为墙钟推算。
+     * Saved at 2h uptime (end = 2h25m elapsed), rebooted, now 1 min uptime: the old logic yields
+     * 2h24m remaining; this falls back to wall-clock reconstruction.
+     *
+     * @param resolvedRemainingMs 双时钟解析出的剩余 / dual-clock resolved remaining
+     * @param remainingAtSaveMs   保存时剩余；&lt;=0 表示未知，不校正 / remaining at save; &lt;=0 = unknown
+     * @param savedAtWallClockMs  保存时墙钟 / wall clock at save
+     * @param nowWallClockMs      当前墙钟 / current wall clock
+     */
+    public static long clampRunningRemainingToSaved(long resolvedRemainingMs,
+                                                    long remainingAtSaveMs,
+                                                    long savedAtWallClockMs,
+                                                    long nowWallClockMs) {
+        if (remainingAtSaveMs <= 0L
+                || resolvedRemainingMs <= remainingAtSaveMs + RUNNING_REMAINING_TOLERANCE_MS) {
+            return resolvedRemainingMs;
+        }
+        return computeRemainingFromSaved(remainingAtSaveMs, savedAtWallClockMs, nowWallClockMs);
+    }
+
     public static long computePauseElapsedMs(long pauseStartElapsedRealtime,
                                              long pauseStartWallClockMs,
                                              long nowElapsedRealtime,

@@ -34,11 +34,13 @@ public class TimerBootReceiver extends BroadcastReceiver {
         }
         AppLog.d(TAG, "Rescheduling timer alarms after boot, phase=" + cp.phase);
         long nowElapsed = SystemClock.elapsedRealtime();
-        long nowWall = System.currentTimeMillis();
 
+        // 与 TimerService 恢复共用 ActiveSessionStore 的双时钟解析（含重启后 elapsed 基准失效校正），
+        // 避免两处算法不一致导致"开机重挂 Alarm"与"Service 恢复"结论相反。
+        // Share ActiveSessionStore's dual-clock resolution (including the post-reboot elapsed-base
+        // guard) with TimerService restore so both paths reach the same conclusion.
         if (cp.phase.isRunning() || cp.running) {
-            long remaining = TimerSessionPolicy.resolveRunningRemaining(
-                    cp.timerEndElapsedRealtime, cp.timerEndWallClockMs, nowElapsed, nowWall);
+            long remaining = ActiveSessionStore.computeRemainingMillis(cp);
             if (remaining <= 0L) {
                 // 已到期：直接投递完成，由 Service 结算
                 TimerServiceLauncher.deliverAction(context, TimerService.ACTION_SESSION_COMPLETE);
@@ -47,8 +49,7 @@ public class TimerBootReceiver extends BroadcastReceiver {
                 TimerAlarmScheduler.scheduleSessionComplete(context, trigger, cp.generation);
             }
         } else if (cp.phase == SessionPhase.PAUSED || cp.paused) {
-            long pauseElapsed = TimerSessionPolicy.resolvePauseElapsed(
-                    cp.pauseStartElapsedRealtime, cp.pauseStartWallClockMs, nowElapsed, nowWall);
+            long pauseElapsed = ActiveSessionStore.computePauseElapsedMillis(cp);
             long remaining = TimerSessionPolicy.DEFAULT_PAUSE_TIMEOUT_MS - pauseElapsed;
             if (remaining <= 0L) {
                 TimerServiceLauncher.deliverAction(context, TimerService.ACTION_PAUSE_TIMEOUT);

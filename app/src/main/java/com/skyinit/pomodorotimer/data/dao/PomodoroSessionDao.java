@@ -50,8 +50,21 @@ public interface PomodoroSessionDao {
             + "ORDER BY startTime DESC")
     LiveData<List<PomodoroSession>> getDisplayableSessionsByDateRange(String userId, long startTime, long endTime);
 
-    @Query("DELETE FROM pomodoro_sessions WHERE userId = :userId AND startTime = :startTime AND completed = 0")
-    void deleteIncompleteSessionsByStartTime(String userId, long startTime);
+    /**
+     * 终态行计数：完成（completed=1）或提前结束/超时失败（earlyEnd=1）。结算幂等判定用。
+     * Count terminal rows (completed, early-ended or failed) for settlement idempotency.
+     */
+    @Query("SELECT COUNT(*) FROM pomodoro_sessions WHERE userId = :userId AND startTime = :startTime "
+            + "AND (completed = 1 OR earlyEnd = 1)")
+    int countTerminalSessions(String userId, long startTime);
+
+    /**
+     * 只删除旧版本遗留的暂停快照行（completed=0 且 earlyEnd=0），绝不触及终态失败/提前结束行。
+     * Delete only legacy pause-snapshot rows; never touches terminal failed/early-ended rows.
+     */
+    @Query("DELETE FROM pomodoro_sessions WHERE userId = :userId AND startTime = :startTime "
+            + "AND completed = 0 AND earlyEnd = 0")
+    int deleteLegacyPauseSnapshots(String userId, long startTime);
 
     @Query("SELECT * FROM pomodoro_sessions WHERE userId = :userId AND completed = 1 "
             + "AND startTime >= :startTime AND startTime <= :endTime "

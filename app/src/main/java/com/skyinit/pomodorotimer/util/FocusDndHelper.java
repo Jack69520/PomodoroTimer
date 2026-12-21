@@ -17,9 +17,9 @@ import com.skyinit.pomodorotimer.data.repository.FocusDndStore;
  * <p>
  * <b>恢复策略（产品约定，详见方法注释）：</b>
  * <ul>
- *   <li>暂停 / 会话结束路径 {@link #restoreDnd}：始终写回开始前保存的原状态（策略 2-A）。</li>
+ *   <li>暂停 / 会话结束路径 {@link #restoreDnd}：始终写回开始前保存的原状态（无条件恢复）。</li>
  *   <li>冷启动孤儿路径 {@link #recoverOrphanIfNeeded}：仅当系统当前仍为本 App
- *       所设模式时才恢复；用户已在系统设置中改过则只清盘（策略 3-A1）。
+ *       所设模式时才恢复；用户已在系统设置中改过则只清盘（条件恢复）。
  *       若仍有活跃会话 checkpoint（含 paused），本路径跳过——paused 恢复须由
  *       {@code TimerService} 主动调用 {@link #restoreDnd}。</li>
  * </ul>
@@ -94,7 +94,7 @@ public final class FocusDndHelper {
     }
 
     /**
-     * 学习暂停 / 计时结束 / 失败 / 重置 / 切号时恢复先前勿扰模式（策略 2-A）。
+     * 学习暂停 / 计时结束 / 失败 / 重置 / 切号时恢复先前勿扰模式（无条件恢复）。
      * <p>
      * <b>意图：</b>本会话内 App 视为临时接管勿扰，释放时始终写回开始前保存的原 filter，
      * 即使用户在专注期间手动改过系统勿扰也会被覆盖回原状态。
@@ -133,7 +133,7 @@ public final class FocusDndHelper {
     }
 
     /**
-     * 冷启动 / Service 入口的孤儿勿扰兜底（策略 3-A1）。
+     * 冷启动 / Service 入口的孤儿勿扰兜底（条件恢复）。
      * <p>
      * <b>场景：</b>杀进程后结算异常、或旧版本仅内存保存导致 restore 失败，磁盘仍有 owned，
      * 系统可能仍停在本 App 设的 NONE。用户稍后冷启动 App 时应尽量修好。
@@ -141,7 +141,7 @@ public final class FocusDndHelper {
      * <b>与 {@link #restoreDnd} 的差异：</b>用户可能在杀进程后于系统设置中自行改过勿扰；
      * 若无条件写回会覆盖用户手动操作。因此：
      * <ul>
-     *   <li>存在活跃会话 checkpoint → 跳过（会话仍拥有，等正常结束走 2-A）。</li>
+     *   <li>存在活跃会话 checkpoint → 跳过（会话仍拥有，等会话正常结束时由 {@link #restoreDnd} 无条件恢复）。</li>
      *   <li>owned 且当前 filter == applied → 恢复 saved 并清盘。</li>
      *   <li>owned 但当前已变 → 仅清盘，不调用 setInterruptionFilter。</li>
      * </ul>

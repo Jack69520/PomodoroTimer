@@ -1,11 +1,9 @@
 package com.skyinit.pomodorotimer.ui.home;
 
 import android.app.KeyguardManager;
-import android.content.BroadcastReceiver;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
-import android.content.IntentFilter;
 import android.content.ServiceConnection;
 import android.os.Build;
 import android.os.Bundle;
@@ -33,7 +31,6 @@ import com.skyinit.pomodorotimer.R;
 import com.skyinit.pomodorotimer.data.model.TimerUiState;
 import com.skyinit.pomodorotimer.service.TimerService;
 import com.skyinit.pomodorotimer.service.TimerServiceLauncher;
-import com.skyinit.pomodorotimer.util.AppLog;
 import com.skyinit.pomodorotimer.util.LockScreenPresenter;
 
 /**
@@ -59,15 +56,6 @@ public class LockScreenTimerActivity extends AppCompatActivity {
     private boolean unlocking;
 
     private final Runnable progressTicker = this::tickLongPress;
-
-    private final BroadcastReceiver endReceiver = new BroadcastReceiver() {
-        @Override
-        public void onReceive(Context context, Intent intent) {
-            if (TimerService.ACTION_ACTIVITY_ENDED_BROADCAST.equals(intent.getAction())) {
-                finish();
-            }
-        }
-    };
 
     private final ServiceConnection connection = new ServiceConnection() {
         @Override
@@ -122,9 +110,6 @@ public class LockScreenTimerActivity extends AppCompatActivity {
             }
         });
 
-        IntentFilter filter = new IntentFilter(TimerService.ACTION_ACTIVITY_ENDED_BROADCAST);
-        ContextCompat.registerReceiver(this, endReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED);
-
         Intent serviceIntent = new Intent(this, TimerService.class);
         TimerServiceLauncher.ensureRunning(this);
         bindService(serviceIntent, connection, Context.BIND_AUTO_CREATE);
@@ -167,11 +152,6 @@ public class LockScreenTimerActivity extends AppCompatActivity {
         cancelLongPress();
         TimerBackgroundHelper.recycle(bgImageView);
         bgImageView = null;
-        try {
-            unregisterReceiver(endReceiver);
-        } catch (Exception e) {
-            AppLog.w("LockScreenTimer", "Receiver already unregistered", e);
-        }
         if (isBound) {
             unbindService(connection);
             isBound = false;

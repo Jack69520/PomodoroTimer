@@ -13,6 +13,8 @@ import com.skyinit.pomodorotimer.R;
 import com.skyinit.pomodorotimer.domain.timer.RecoveryDecision;
 import com.skyinit.pomodorotimer.ui.common.ModernPromptDialog;
 import com.skyinit.pomodorotimer.ui.home.TimerActivity;
+import com.skyinit.pomodorotimer.service.TimerService;
+import com.skyinit.pomodorotimer.service.TimerServiceLauncher;
 import com.skyinit.pomodorotimer.util.ExactAlarmPermissionHelper;
 
 /**
@@ -23,12 +25,33 @@ public final class SessionRecoveryController {
     private SessionRecoveryController() {
     }
 
+    /**
+     * 主界面绑定：每个 Activity 实例都订阅副作用并挂载未读结果监听；启动评估在 ViewModel 生命周期内只做一次。
+     * Main screen: every Activity instance observes effects and watches unread results; startup
+     * evaluation runs once per ViewModel.
+     */
     public static void bind(@NonNull FragmentActivity activity) {
         SessionRecoveryViewModel vm = new ViewModelProvider(activity).get(SessionRecoveryViewModel.class);
-        if (!vm.markControllerBound()) {
-            return;
+        attach(activity, vm);
+        if (vm.markControllerBound()) {
+            vm.dispatch(SessionRecoveryIntent.EVALUATE_STARTUP);
         }
+    }
 
+    /**
+     * 计时页绑定：不做启动评估（由主界面负责），只在本页可见时展示未读结果。
+     * 例如用户正看着计时页时暂停超时，结果在本页立即展示并消费，之后不会在主界面再弹一次。
+     * <p>
+     * Timer page: no startup evaluation; only presents unread results while visible, e.g. a pause
+     * timeout that happens while the user is watching is shown here once and never again.
+     */
+    public static void bindUnreadOnly(@NonNull FragmentActivity activity) {
+        SessionRecoveryViewModel vm = new ViewModelProvider(activity).get(SessionRecoveryViewModel.class);
+        vm.markStartupHandledElsewhere();
+        attach(activity, vm);
+    }
+
+    private static void attach(@NonNull FragmentActivity activity, @NonNull SessionRecoveryViewModel vm) {
         vm.getEffect().observe(activity, effect -> {
             if (effect == null) {
                 return;
@@ -64,7 +87,17 @@ public final class SessionRecoveryController {
             vm.consumeEffect();
         });
 
-        vm.dispatch(SessionRecoveryIntent.EVALUATE_STARTUP);
+        activity.getLifecycle().addObserver(new UnreadResultWatcher(activity,
+                () -> vm.dispatch(SessionRecoveryIntent.RECHECK_UNREAD)));
+
+        // 宿主重建时旧弹窗随旧窗口消失，而结果已被消费：补显一次，避免结果丢失且界面卡在 blocking。
+        // On host re-creation the old dialog died with its window while the result was already
+        // consumed: show it again so it is neither lost nor left blocking.
+        SessionRecoveryUiState state = vm.getUiState().getValue();
+        if (state != null && state.phase == SessionRecoveryUiState.Phase.RESULT
+                && vm.getEffect().getValue() == null) {
+            showResultDialog(activity, vm);
+        }
     }
 
     /** Service 已连接时，若仍在等待则重试评估。 */
@@ -80,6 +113,14 @@ public final class SessionRecoveryController {
 
     private static void openTimer(FragmentActivity activity, boolean autoStart) {
         if (activity.isFinishing() || activity.isDestroyed()) {
+            return;
+        }
+        if (activity instanceof TimerActivity) {
+            // 已在计时页：无需再打开；"开始新一轮"直接投递开始指令（Service 自身会忽略重复开始）。
+            // Already on the timer page: just deliver START for "start new round".
+            if (autoStart) {
+                TimerServiceLauncher.deliverAction(activity, TimerService.ACTION_START);
+            }
             return;
         }
         Intent intent = new Intent(activity, TimerActivity.class);

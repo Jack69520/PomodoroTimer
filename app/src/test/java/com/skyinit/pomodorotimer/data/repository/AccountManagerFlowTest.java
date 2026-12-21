@@ -130,6 +130,47 @@ public class AccountManagerFlowTest {
     }
 
     @Test
+    public void deleteCurrentAccount_dropsOnlyThatUsersPendingSettlements()
+            throws InterruptedException {
+        String userA = awaitRegister("PendingA", VALID_PASSWORD).userId;
+        awaitLogout();
+        String userB = awaitRegister("PendingB", VALID_PASSWORD).userId;
+        awaitLogout();
+        awaitLogin(userA, VALID_PASSWORD);
+
+        // 两个用户各有一条未写入数据库的待写记录（模拟 DB 写入前进程死亡）
+        assertTrue(ActiveSessionStore.commitTerminal(context, pending(userA, 1_000_000L), null, 0L));
+        assertTrue(ActiveSessionStore.commitTerminal(context, pending(userB, 2_000_000L), null, 0L));
+        assertFalse("handoff must not leave an active session",
+                ActiveSessionStore.hasActiveSession(context));
+
+        awaitDeleteAccount();
+
+        java.util.List<ActiveSessionStore.PendingEntry> left =
+                ActiveSessionStore.loadPendingSettlements(context);
+        for (ActiveSessionStore.PendingEntry e : left) {
+            assertFalse("deleted user's pending must be gone", userA.equals(e.settlement.userId));
+        }
+        boolean bKept = false;
+        for (ActiveSessionStore.PendingEntry e : left) {
+            bKept |= userB.equals(e.settlement.userId);
+        }
+        assertTrue("other user's pending must be kept", bKept);
+    }
+
+    private static com.skyinit.pomodorotimer.domain.timer.SessionSettlement pending(
+            String user, long start) {
+        return com.skyinit.pomodorotimer.domain.timer.SessionSettlement.builder()
+                .session(user, start)
+                .result(com.skyinit.pomodorotimer.domain.timer.SettleOutcome.COMPLETE,
+                        com.skyinit.pomodorotimer.domain.timer.SessionEndReason.NATURAL_COMPLETE)
+                .durations(1_500_000L, 0L, 1_500_000L, start + 1_500_000L)
+                .task(-1, -1, "学习", "")
+                .pauses(0, java.util.Collections.emptyList(), null)
+                .build();
+    }
+
+    @Test
     public void deleteCurrentAccount_removesAvatarFile_otherUserUnaffected()
             throws InterruptedException {
         User userA = awaitRegister("AvatarA", VALID_PASSWORD);

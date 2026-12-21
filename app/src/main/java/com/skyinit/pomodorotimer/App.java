@@ -160,7 +160,10 @@ public class App extends Application {
         }
         initializationInProgress = false;
         dispatchPendingCallbacks();
-        // 无活跃会话时条件恢复遗留勿扰（3-A1）；有会话则跳过，等计时结束走 restoreDnd
+        // 重放上次进程遗留的待写结算记录（diskIo，合并重复请求）。
+        // Replay pending settlements left by a previous process (diskIo, coalesced).
+        AppContainer.getInstance(this).getSessionSettlementCoordinator().requestReplay();
+        // 无活跃会话时条件恢复遗留勿扰（仅当系统仍是本应用设的模式）；有会话则跳过，等计时结束走 restoreDnd
         FocusDndHelper.recoverOrphanIfNeeded(this);
         restoreTimerServiceIfNeeded();
     }

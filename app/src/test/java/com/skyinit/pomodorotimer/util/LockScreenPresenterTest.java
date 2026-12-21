@@ -350,6 +350,60 @@ public class LockScreenPresenterTest {
         assertNull(shadowApp.getNextStartedActivity());
     }
 
+    // ---------- 直接拉起未被确认 → 降级全屏通知 ----------
+
+    /**
+     * 后台启动被系统静默拦截时 startActivity 不抛异常；锁屏页始终没有 resumed，
+     * 确认窗口过后必须降级发出全屏 Intent 通知。
+     */
+    @Test
+    public void directStart_notConfirmed_fallsBackToFullScreenIntent() {
+        presentViaScreenOn();
+        assertNull("确认窗口内不应提前降级", lockPresentNotification());
+
+        ShadowLooper.idleMainLooper(LockScreenPresenter.DIRECT_START_CONFIRM_MS, TimeUnit.MILLISECONDS);
+        assertNotNull("锁屏页未 resumed，应降级为全屏通知", lockPresentNotification());
+    }
+
+    /** 锁屏页在确认窗口内 resumed：直接拉起成功，不应再发全屏通知。 */
+    @Test
+    public void directStart_confirmedByResume_noFallback() {
+        presentViaScreenOn();
+        presenter.onLockScreenUiResumed();
+
+        ShadowLooper.idleMainLooper(LockScreenPresenter.DIRECT_START_CONFIRM_MS * 2, TimeUnit.MILLISECONDS);
+        assertNull(lockPresentNotification());
+    }
+
+    /** 确认窗口内用户灭屏：不得降级（灭屏后绝不唤醒/打扰）。 */
+    @Test
+    public void directStart_screenOffBeforeConfirm_noFallback() {
+        presentViaScreenOn();
+        presenter.onScreenOff();
+        setScreenInteractive(false);
+
+        ShadowLooper.idleMainLooper(LockScreenPresenter.DIRECT_START_CONFIRM_MS * 2, TimeUnit.MILLISECONDS);
+        assertNull(lockPresentNotification());
+    }
+
+    /** 进入"可展示 + 亮屏 + 锁屏"并通过 onScreenOn 触发一次直接拉起。 */
+    private void presentViaScreenOn() {
+        makeEligibleAndLocked();
+        clearPresentSideEffects();
+        resetLastPresentAtMs();
+        resetPresentInFlight();
+        ShadowSystemClock.advanceBy(2, TimeUnit.SECONDS);
+        presenter.onScreenOn();
+        Intent started = shadowApp.getNextStartedActivity();
+        assertNotNull("应先尝试直接拉起锁屏页", started);
+    }
+
+    private Notification lockPresentNotification() {
+        NotificationManager nm =
+                (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+        return Shadows.shadowOf(nm).getNotification(LockScreenPresenter.NOTIFICATION_ID_LOCK_PRESENT);
+    }
+
     // ---------- 辅助：进入「可展示 + 屏亮 + 锁屏」状态 ----------
 
     private void makeEligibleAndLocked() {
