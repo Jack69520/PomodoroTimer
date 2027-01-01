@@ -1,8 +1,10 @@
 package com.skyinit.pomodorotimer.domain.todo;
 
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.Calendar;
 import java.util.Locale;
-import java.util.concurrent.TimeUnit;
 
 /**
  * 截止日期「日历日」工具：统一本地时区零点语义。
@@ -60,7 +62,7 @@ public final class DueDateTime {
 
     /** 是否为明天。 */
     public static boolean isTomorrow(long dueDate, long startOfToday) {
-        return dueDate > 0L && dueDate == startOfToday + TimeUnit.DAYS.toMillis(1);
+        return dueDate > 0L && calendarDaysBetween(startOfToday, dueDate) == 1L;
     }
 
     /** 相对今天已过期的整天数；非过期返回 0。 */
@@ -68,8 +70,24 @@ public final class DueDateTime {
         if (!isOverdue(dueDate, startOfToday)) {
             return 0;
         }
-        long diff = startOfToday - dueDate;
-        return (int) (diff / TimeUnit.DAYS.toMillis(1));
+        return (int) calendarDaysBetween(dueDate, startOfToday);
+    }
+
+    /** 判断截止日期是否在从今天起的半开日历日区间 [fromDay, toDay) 内。 */
+    static boolean isInDayRange(long dueDate, long startOfToday, int fromDay, int toDay) {
+        if (hasNoDueDate(dueDate)) {
+            return false;
+        }
+        long days = calendarDaysBetween(startOfToday, dueDate);
+        return days >= fromDay && days < toDay;
+    }
+
+    /** 夏令时切换日可能只有 23 小时或有 25 小时，不能用固定毫秒数计算日历日。 */
+    private static long calendarDaysBetween(long start, long end) {
+        ZoneId zone = ZoneId.systemDefault();
+        return ChronoUnit.DAYS.between(
+                Instant.ofEpochMilli(start).atZone(zone).toLocalDate(),
+                Instant.ofEpochMilli(end).atZone(zone).toLocalDate());
     }
 
     /**
