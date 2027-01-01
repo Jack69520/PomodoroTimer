@@ -4,7 +4,6 @@ import com.skyinit.pomodorotimer.data.entity.TodoItem;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.TimeUnit;
 
 /**
  * 客户端筛选：优先级 × 截止日期窗口 × 分类；与过期谓词一致。
@@ -93,7 +92,6 @@ public final class TodoFilterQuery {
             return true;
         }
         long due = item.dueDate;
-        long day = TimeUnit.DAYS.toMillis(1);
         switch (filter) {
             case OVERDUE:
                 // 严格：有日期且早于今天（不含 due=0、不含今天零点）
@@ -104,11 +102,11 @@ public final class TodoFilterQuery {
                 return DueDateTime.isTomorrow(due, startOfToday);
             case NEXT_7_DAYS:
                 // [今天, 今天+7天)
-                return due >= startOfToday && due < startOfToday + 7 * day;
+                return DueDateTime.isInDayRange(due, startOfToday, 0, 7);
             case NEXT_8_TO_14_DAYS:
-                return due >= startOfToday + 7 * day && due < startOfToday + 14 * day;
+                return DueDateTime.isInDayRange(due, startOfToday, 7, 14);
             case NEXT_30_DAYS:
-                return due >= startOfToday && due < startOfToday + 30 * day;
+                return DueDateTime.isInDayRange(due, startOfToday, 0, 30);
             default:
                 return true;
         }
